@@ -1,0 +1,29 @@
+
+### Armor Master (noBattle + noDmg): nao atacar, nao e letal
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Não ataque Blackwing Armor Master: não é destruído em batalha e o dono não toma dano de batalha. Tire ele com efeito (devolver pra mão, banir).
+
+### noDmg destrutivel: ataque vale com 0 de dano, direto soma 1000 (nao letal)
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon (2100) ataca Teste Sem Dano Destrutivel (ATK 1000).
+depois | Com o campo dele limpo, Sangan ataca direto: 1000 de dano.
+
+### simSlots com noDmg destrutivel: equipa pra matar, mas sem dano nem letal
+ativar | Axe of Despair: equipe em Sangan. Ele fica com 2000 de ATK.
+depois | Depois vá pra Batalha:
+atacar | Sangan (2000) ataca Teste Sem Dano Destrutivel (ATK 1000).
+
+### simSlots com noDmg destrutivel: Cyber ja mata, Axe nao gera dano extra
+guardar | Axe of Despair: segure. Ela não muda a batalha deste turno o bastante, e se destruírem o monstro você perde as duas.
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon (2100) ataca Teste Sem Dano Destrutivel (ATK 1000).
+
+### this turn nao casa com noDmg: letal normal (1100)
+depois | Depois vá pra Batalha:
+letal | As batalhas somam 1100 de dano e ele tem 1100 LP.
+atacar | Cyber Dragon (2100) ataca Teste Sem Dano Este Turno (ATK 1000) · 1100 de dano.
+
+### Waboku nao casa com noDmg
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 2100 e ele tem 2100 LP.
+atacar | Cyber Dragon ataca direto (2100).

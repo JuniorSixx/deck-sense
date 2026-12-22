@@ -987,8 +987,8 @@
       if (t === sink) { cleared = false; continue; } // fica por último: recebe os ataques que sobrarem
       if (th.reflect || th.noBattle) {
         cleared = false;
-        if (!th.reflect && t.atkPos) continue; // o dano vai no outro
-        out.push(step('aviso', t.code, `<b>Não ataque ${tn}</b>: ${th.reflect ? 'quando é atacado, você toma dano igual ao ATK do seu atacante' : 'não é destruído em batalha'}${th.reflect && th.noBattle ? ' e ele não morre' : ''}. Tire ele com efeito (devolver pra mão, banir).`, { noAtk: t.seq }));
+        if (!th.reflect && !th.noDmg && t.atkPos) continue; // o dano vai no outro
+        out.push(step('aviso', t.code, `<b>Não ataque ${tn}</b>: ${th.reflect ? 'quando é atacado, você toma dano igual ao ATK do seu atacante' : th.noDmg ? 'não é destruído em batalha e o dono não toma dano de batalha' : 'não é destruído em batalha'}${th.reflect && th.noBattle ? ' e ele não morre' : ''}. Tire ele com efeito (devolver pra mão, banir).`, { noAtk: t.seq }));
         continue;
       }
       const need = t.atkPos ? t.atk : t.def;
@@ -1000,7 +1000,7 @@
       if (i >= 0) {
         const a = pool.splice(i, 1)[0];
         const ak = autoKill(a.code, t) && !(a.atk > need);
-        const dmg = ak ? 0 : t.atkPos ? a.atk - t.atk : a.pierce ? a.atk - t.def : 0;
+        const dmg = (ak || th.noDmg) ? 0 : t.atkPos ? a.atk - t.atk : a.pierce ? a.atk - t.def : 0;
         const again = !t.atkPos && a.again.left > 0;
         if (again) { a.again.left = 0; pool.push({ ...a }); }
         dealt += dmg;
@@ -1013,7 +1013,7 @@
         if (a) {
           boosts.splice(boosts.indexOf(boost), 1);
           pool.splice(pool.indexOf(a), 1);
-          const dmg = t.atkPos ? a.atk + boost.plus - t.atk : a.pierce ? a.atk + boost.plus - t.def : 0;
+          const dmg = th.noDmg ? 0 : t.atkPos ? a.atk + boost.plus - t.atk : a.pierce ? a.atk + boost.plus - t.def : 0;
           dealt += dmg;
           killed++;
           out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> e você usa <b>${esc(card(boost.code).name)}</b> da mão na batalha (+${boost.plus} = ${a.atk + boost.plus})${dmg ? ` · ${dmg} de dano` : ''}.`, { alvo: t.seq, use: [use(boost.code, 'descarte', 'hand')] }));
@@ -1367,6 +1367,7 @@
     const r = {
       reflect: /(attacked|attacks?).{0,120}inflict damage to your opponent equal to (the|that) (attacking )?monster'?s? ATK|inflict damage .{0,40}equal to the ATK of the attacking monster/i.test(t),
       noBattle: /cannot be destroyed by battle|this (?:card|monster) is not destroyed (?:as a result of|by) battle/i.test(t),
+      noDmg: t.split(/(?<=\.)\s+/).some((s) => /you take no battle damage from (?:battles|attacks) involving this card/i.test(s) && !/this turn/i.test(s)),
       burnBack: /destroyed by battle.{0,60}inflict damage to your opponent equal to the ATK of the monster that destroyed/i.test(t),
       onDestroy: /(when|if) this (face-up )?card (is destroyed|is removed from the field|leaves the field|is sent to the (graveyard|gy)).{0,80}special summon/i.test(t),
     };
@@ -2052,7 +2053,7 @@
   const monValue = (m) => (m.atk || 0) + (/when this card destroys .* by battle/i.test(card(m.code).textEn) ? 300 : 0) + (piercing(m.code) ? 150 : 0)
     - (/token/i.test(card(m.code).nameEn) ? 600 : 0) - (m.faceup === false ? 100 : 0) - (graveEffect(card(m.code)) ? 400 : 0);
   // não morre em batalha mas está em ataque: não sai do campo, só que cada ataque passa dano
-  const sinkOf = (targets) => targets.filter((t) => t.known && t.faceup && t.atkPos && threatInfo(t.code).noBattle && !threatInfo(t.code).reflect).sort((a, b) => a.atk - b.atk)[0] || null;
+  const sinkOf = (targets) => targets.filter((t) => t.known && t.faceup && t.atkPos && threatInfo(t.code).noBattle && !threatInfo(t.code).reflect && !threatInfo(t.code).noDmg).sort((a, b) => a.atk - b.atk)[0] || null;
   // simula a batalha: atacantes [{atk, code}] contra o campo público dele
   // est: supõe DEF 1800 nos virados dele (só pra decidir equipamento)
   function simBattle(attackers, op, est, stops, inTurn) {
@@ -2084,7 +2085,7 @@
       const a = pool.splice(i, 1)[0];
       kills++;
       if (!t.atkPos && a.again.left) { a.again.left = 0; pool.push({ ...a }); }
-      if (t.atkPos) dmg += a.atk - t.atk; else if (a.pierce) dmg += a.atk - t.def;
+      if (!th.noDmg) { if (t.atkPos) dmg += a.atk - t.atk; else if (a.pierce) dmg += a.atk - t.def; }
     }
     const hidden = targets.filter((t) => !t.known).length;
     for (let h = 0; h < hidden; h++) {
