@@ -3119,6 +3119,14 @@
     letal: '#3ddc84', ativar: '#22c3a6', especial: '#f2c14e', invocar: '#f08c3a', baixar: '#9b7bff',
     atacar: '#ff5d5d', guardar: '#8a97b5', depois: '#5b8cff', aviso: '#ffcc66', info: '#8a97b5', ele: '#e0559b', virar: '#c58cff', material: '#f2c14e', defesa: '#4fc3f7',
   };
+  const KICON = { letal: '🏆', ativar: '⚡', especial: '✦', invocar: '⬆', baixar: '⬇', atacar: '⚔', guardar: '✋', depois: '➜', aviso: '⚠', info: '💡', ele: '👁', virar: '↻', material: '◆', defesa: '🛡' };
+  const KHELP = {
+    letal: 'Jogada que ganha o duelo agora.', ativar: 'Ative esta carta ou efeito.', especial: 'Invocação-Especial (não gasta a Normal).',
+    invocar: 'Invocação-Normal, virada pra cima.', baixar: 'Baixe virada pra baixo (monstro em defesa ou magia/armadilha).', atacar: 'Declare este ataque na Battle Phase.',
+    virar: 'Vire seu monstro pra cima (Invocação-Virar).', defesa: 'Mude a posição do monstro.', material: 'Na tela de escolha, pegue esta carta.',
+    depois: 'Próximo passo (ex.: ir pra Battle Phase).', guardar: 'Segure na mão: o efeito é usado na hora certa.', aviso: 'Cuidado: risco ou trava do oponente.',
+    info: 'Dica ou motivo pra não usar agora.', ele: 'O que o oponente acabou de ativar.',
+  };
   const ui = (() => {
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;top:76px;right:14px;z-index:2147483647;';
@@ -3189,9 +3197,44 @@
       .btn.danger{border-color:rgba(255,93,93,.5);background:rgba(255,93,93,.12)}
       .empty{color:#8f9bbb;padding:14px 4px;text-align:center}
       .mini .tabs,.mini .b{display:none}
+      .p{width:380px}
+      .h .ic{background:rgba(243,212,138,.12);border:1px solid rgba(243,212,138,.35);border-radius:50%;width:22px;height:22px;font:700 12px/20px inherit;padding:0;text-align:center}
+      .tabs button{font-size:12.5px}
+      .status{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+      .turn{padding:3px 10px;border-radius:99px;font:700 11.5px/1.2 inherit;letter-spacing:.02em}
+      .turn.me{background:rgba(61,220,132,.16);color:#7ff0b2;border:1px solid rgba(61,220,132,.4)}
+      .turn.op{background:rgba(224,85,155,.14);color:#f59cc6;border:1px solid rgba(224,85,155,.4)}
+      .lps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+      .lpb{padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}
+      .lpb .w{display:flex;justify-content:space-between;font-size:11px;color:#9aa6c4}.lpb .w b{font:800 15px/1 inherit;color:#fff}
+      .lpb .bar{margin:5px 0 0}.lpb.op .bar i{background:linear-gradient(90deg,#e0559b,#f3d48a)}
+      .sec{margin:12px 0 6px;display:flex;align-items:center;gap:6px;color:#9aa6c4;font:700 10.5px/1 inherit;letter-spacing:.1em;text-transform:uppercase}
+      .sec::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
+      .hero{display:grid;grid-template-columns:62px 1fr;gap:11px;padding:11px;border-radius:12px;border:1px solid var(--k);
+        background:linear-gradient(135deg,color-mix(in srgb,var(--k) 22%,transparent),rgba(255,255,255,.02));box-shadow:0 0 0 1px rgba(0,0,0,.2),0 6px 18px color-mix(in srgb,var(--k) 18%,transparent);cursor:pointer}
+      .hero.noimg{grid-template-columns:1fr}
+      .hero img,.hero .ph{width:62px;height:90px;border-radius:6px;object-fit:cover;box-shadow:0 3px 10px rgba(0,0,0,.6)}
+      .hero .lbl{font:800 10.5px/1 inherit;letter-spacing:.12em;text-transform:uppercase;color:var(--k);margin-bottom:5px}
+      .hero .txt{font-size:14px;line-height:1.45}
+      .step{cursor:pointer}
+      .chip{color:#0b1020}
+      .chip .i{margin-right:3px}
+      .step .tx,.hero .tx{grid-column:1/-1;display:none;margin-top:6px;padding:7px 8px;border-radius:8px;background:rgba(0,0,0,.25);color:#cdd6ee;font-size:12px;white-space:pre-line}
+      .open .tx{display:block}
+      .ele{display:flex;gap:8px;align-items:center;padding:7px 9px;margin-bottom:6px;border-radius:10px;background:rgba(224,85,155,.12);border:1px solid rgba(224,85,155,.45);font-size:12.5px}
+      .ele img,.ele .ph{width:30px;height:44px;border-radius:3px;flex:none}
+      .alert{padding:7px 9px;margin-bottom:6px;border-radius:10px;background:rgba(255,204,102,.09);border:1px solid rgba(255,204,102,.35);color:#ffe2a6;font-size:12.5px}
+      .keep{display:flex;gap:8px;align-items:center;padding:5px 7px;margin-bottom:5px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);font-size:12px;color:#c3cce3;cursor:pointer}
+      .keep img,.keep .ph{width:28px;height:41px;border-radius:3px;flex:none}
+      details.tips{margin-top:4px}details.tips summary{cursor:pointer;color:#9aa6c4;font:700 10.5px/1.6 inherit;letter-spacing:.1em;text-transform:uppercase;list-style:none}
+      details.tips summary::before{content:'▸ ';}details.tips[open] summary::before{content:'▾ ';}
+      .tip{padding:6px 8px;margin:5px 0;border-radius:8px;background:rgba(255,255,255,.03);color:#b9c3dc;font-size:12px}
+      .legend{display:grid;grid-template-columns:auto 1fr;gap:6px 9px;align-items:center;font-size:12px;color:#c3cce3}
+      .legend .chip{margin:0;justify-self:start}
+      .lg-note{margin-top:10px;color:#9aa6c4;font-size:11.5px;line-height:1.5}
     </style>
-    <div class="p"><div class="h"><span class="dot off"></span><span class="t">Assistente de Duelo</span><button data-a="min" title="Minimizar">–</button></div>
-    <div class="tabs"><button data-t="jog" class="on">Jogada</button><button data-t="car">Cartas</button><button data-t="par">Partida</button><button data-t="deck">Deck</button></div>
+    <div class="p"><div class="h"><span class="dot off"></span><span class="t">Assistente de Duelo</span><button class="ic" data-a="help" title="Legenda: o que cada cor e ícone quer dizer">?</button><button data-a="min" title="Minimizar">–</button></div>
+    <div class="tabs"><button data-t="jog" class="on">🎯 Jogada</button><button data-t="car">🃏 Cartas</button><button data-t="par">📊 Partida</button><button data-t="deck">📚 Deck</button></div>
     <div class="b"></div></div>`;
     const panel = root.querySelector('.p');
     const body = root.querySelector('.b');
@@ -3200,6 +3243,8 @@
     root.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
       tab = b.dataset.t; root.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); render();
     }));
+    let help = false;
+    root.querySelector('[data-a=help]').addEventListener('click', () => { help = !help; render(); });
     root.querySelector('[data-a=min]').addEventListener('click', () => {
       minimized = !minimized; panel.classList.toggle('mini', minimized); root.querySelector('[data-a=min]').textContent = minimized ? '+' : '–'; if (!minimized) render();
     });
@@ -3212,7 +3257,7 @@
       addEventListener('mousemove', mv); addEventListener('mouseup', up);
     });
     body.addEventListener('click', (e) => {
-      const c = e.target.closest('.card'); if (c) c.classList.toggle('open');
+      const c = e.target.closest('.card,.step,.hero,.keep'); if (c && !e.target.closest('button')) c.classList.toggle('open');
       const me = e.target.closest('[data-me]');
       if (me) { S.me = Number(me.dataset.me); S.manualMe = true; S.meGuessed = false; S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null; schedule(); }
       const ds = e.target.closest('[data-deck]');
@@ -3241,14 +3286,41 @@
     const facedown = (label) => `<div class="fd"><span></span><div>${label}</div></div>`;
     const ACTION = new Set(['ativar', 'especial', 'invocar', 'baixar', 'atacar', 'depois']);
 
+    const chip = (k) => `<span class="chip" title="${esc(KHELP[k] || '')}"><span class="i">${KICON[k] || ''}</span>${KIND[k] || ''}</span>`;
+    const tx = (code) => (code ? `<div class="tx">${esc(card(code).text || '')}</div>` : '');
+    // Jogada em blocos: o que ele fez → faça agora → em seguida → atenção → guarde → dicas
     function stepsHtml(items) {
-      let n = 0;
-      return items.map((i) => {
-        const k = KCOLOR[i.kind] || '#8a97b5';
-        const num = ACTION.has(i.kind) ? `<span class="num">${++n}</span>` : '';
-        return `<div class="step ${i.kind}${i.code ? '' : ' noimg'}" style="--k:${k}">${i.code ? img(i.code) : ''}<div class="txt">${num}<span class="chip">${KIND[i.kind] || ''}</span>${i.html}</div></div>`;
-      }).join('');
+      const ele = items.filter((i) => i.kind === 'ele');
+      const letal = items.filter((i) => i.kind === 'letal');
+      const acts = items.filter((i) => ACTION.has(i.kind) || ['virar', 'defesa', 'material'].includes(i.kind));
+      const avisos = items.filter((i) => i.kind === 'aviso');
+      const keep = items.filter((i) => i.kind === 'guardar');
+      const tips = items.filter((i) => i.kind === 'info');
+      let h = '';
+      if (ele.length) h += ele.map((i) => `<div class="ele" style="--k:${KCOLOR.ele}">${i.code ? img(i.code) : ''}<div>${chip('ele')}${i.html}</div></div>`).join('');
+      for (const i of letal) h += `<div class="hero${i.code ? '' : ' noimg'}" style="--k:${KCOLOR.letal}">${i.code ? img(i.code) : ''}<div><div class="lbl">${KICON.letal} Ganha agora</div><div class="txt">${i.html}</div></div>${tx(i.code)}</div>`;
+      const first = acts[0];
+      if (first) {
+        const k = KCOLOR[first.kind] || '#8a97b5';
+        h += `${letal.length ? '<div class="sec">Comece por</div>' : ''}<div class="hero${first.code ? '' : ' noimg'}" style="--k:${k}">${first.code ? img(first.code) : ''}<div><div class="lbl">${KICON[first.kind] || ''} Faça agora · ${KIND[first.kind] || ''}</div><div class="txt">${first.html}</div></div>${tx(first.code)}</div>`;
+      } else if (!letal.length) {
+        const main = tips.shift() || avisos[0];
+        h += `<div class="hero noimg" style="--k:#8a97b5"><div><div class="lbl">✋ Nada pra fazer agora</div><div class="txt">${main ? main.html : 'Passe ou siga o jogo.'}</div></div></div>`;
+        if (main && main.kind === 'aviso') avisos.shift();
+      }
+      if (acts.length > 1) {
+        h += '<div class="sec">Em seguida</div>' + acts.slice(1).map((i, n) => {
+          const k = KCOLOR[i.kind] || '#8a97b5';
+          return `<div class="step ${i.kind}${i.code ? '' : ' noimg'}" style="--k:${k}">${i.code ? img(i.code) : ''}<div class="txt"><span class="num">${n + 2}</span>${chip(i.kind)}${i.html}</div>${tx(i.code)}</div>`;
+        }).join('');
+      }
+      if (avisos.length) h += '<div class="sec">Atenção</div>' + avisos.map((i) => `<div class="alert">⚠ ${i.html}</div>`).join('');
+      if (keep.length) h += '<div class="sec">Guarde na mão</div>' + keep.map((i) => `<div class="keep">${i.code ? img(i.code) : ''}<div>${i.html}</div>${tx(i.code)}</div>`).join('');
+      if (tips.length) h += `<details class="tips"${acts.length ? '' : ' open'}><summary>Dicas e motivos (${tips.length})</summary>${tips.map((i) => `<div class="tip">💡 ${i.html}</div>`).join('')}</details>`;
+      return h;
     }
+    const legendHtml = () => `<div class="sec" style="margin-top:2px">Legenda</div><div class="legend">${['letal', 'ativar', 'especial', 'invocar', 'baixar', 'virar', 'atacar', 'material', 'guardar', 'aviso', 'info', 'ele'].map((k) => `<span class="chip" style="--k:${KCOLOR[k]};background:${KCOLOR[k]}"><span class="i">${KICON[k]}</span>${KIND[k]}</span><span>${KHELP[k]}</span>`).join('')}</div>
+      <div class="lg-note"><b>Faça agora</b> é a primeira jogada; <b>Em seguida</b> vem na ordem dos números.<br>Clique em qualquer sugestão pra ler o efeito da carta.<br>Quando aparecer «1ª opção», é a posição na lista de efeitos que o jogo mostra.<br>Clique no <b>?</b> de novo pra voltar.</div>`;
 
     function render() {
       if (minimized) return;
@@ -3258,9 +3330,18 @@
         ? `<div class="sub"><span class="pill">Turno ${S.turn}</span><span class="pill">${esc(PHASES[S.phase] || '—')}</span>${S.me != null ? `<span class="pill">${S.turnPlayer === S.me ? 'Seu turno' : 'Turno dele'}</span>` : ''}</div>`
         : `<div class="sub">${esc(statusMsg)}</div>`;
       let html = sub;
-      if (tab === 'jog') {
+      if (help) {
+        html = legendHtml();
+      } else if (tab === 'jog') {
         if (!S.duel || !st) html += '<div class="empty">Entre num duelo que eu começo a ajudar.</div>';
-        else html += stepsHtml(S.lastAdvice && S.lastAdviceFor === S.prompt && S.lastAdviceState === st ? S.lastAdvice : suggestions(st));
+        else {
+          if (S.me != null && st.players[S.me]) {
+            const P = st.players, a = S.me, b = opp();
+            const lpb = (i, cls, nm) => `<div class="lpb ${cls}"><div class="w"><span>${nm}</span><b>${P[i].lp}</b></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, P[i].lp / 80))}%"></i></div></div>`;
+            html = `<div class="status"><span class="turn ${S.turnPlayer === S.me ? 'me' : 'op'}">${S.turnPlayer === S.me ? 'Seu turno' : 'Turno dele'}</span><span class="pill">${esc(PHASES[S.phase] || '—')}</span><span class="pill">Turno ${S.turn}</span></div><div class="lps">${lpb(a, 'me', 'Você')}${lpb(b, 'op', 'Ele')}</div>`;
+          }
+          html += stepsHtml(S.lastAdvice && S.lastAdviceFor === S.prompt && S.lastAdviceState === st ? S.lastAdvice : suggestions(st));
+        }
         if (S.duel) html += `<div class="side">Seu lado: <span class="seg"><button data-me="0" class="${S.me === 0 ? 'on' : ''}">Jogador 1</button><button data-me="1" class="${S.me === 1 ? 'on' : ''}">Jogador 2</button></span>${S.manualMe ? '<span>(manual)</span>' : !S.meConfirmed ? '<span>(descobrindo…)</span>' : ''}</div>`;
       } else if (tab === 'car') {
         if (!st || !trusted()) html += '<div class="empty">Disponível durante o duelo (depois que eu souber seu lado).</div>';
