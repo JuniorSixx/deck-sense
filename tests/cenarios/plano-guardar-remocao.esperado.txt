@@ -1,0 +1,12 @@
+
+### Guardar Smashing Ground: ja fecha letal sem gastar ela
+info | Smashing Ground: ficou fora do plano deste turno (já fecha letal sem gastar ela).
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon (2100) ataca Dunames Dark Witch (ATK 1800) · 300 de dano.
+letal | Com o campo dele limpo, Machina Fortress ataca direto: 2500 de dano (2800 somando as batalhas), ele tem 2500 LP.
+
+### Guardar efeito do Dark End Dragon: ja fecha letal sem perder ATK
+info | Dark End Dragon: ficou fora do plano deste turno (já fecha letal sem gastar ela).
+depois | Depois vá pra Batalha:
+atacar | Machina Fortress (2500) ataca Amazoness Paladin (ATK 1700) · 800 de dano.
+letal | Com o campo dele limpo, Dark End Dragon ataca direto: 2600 de dano (3400 somando as batalhas), ele tem 3000 LP.

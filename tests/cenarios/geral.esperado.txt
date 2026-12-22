@@ -17,12 +17,12 @@ ativar | Blackwing - Sirocco the Dawn: Use em Blackwing - Sirocco the Dawn: vai 
 ativar | Blackwing - Kalut the Moon Shadow: Seu monstro tem 1800 e Amazoness Paladin tem 2000: com +1400 vai pra 3200 e vence. Use.
 
 ### 5 monstros: sincro
-especial | Sincro: Mist Wurm (2500): devolve 3 carta(s) dele pra mão, passa Amazoness Paladin. Use Blackwing - Blizzard the Far North + Blackwing - Kalut the Moon Shadow + Blackwing - Shura the Blue Flame.
-especial | Ou Blackwing - Silverwind the Ascendant (2800): destrói 1 monstro(s) dele (mas aí não tem Batalha), passa Amazoness Paladin. Use Blackwing - Blizzard the Far North + Blackwing - Kalut the Moon Shadow + Blackwing - Kalut the Moon Shadow.
+info | Mist Wurm: ficou fora do plano deste turno (já fecha letal sem gastar ela).
+info | Blackwing - Silverwind the Ascendant: ficou fora do plano deste turno (já fecha letal sem gastar ela).
 info | Outros Sincro possíveis agora: Blackwing Armor Master, Red Dragon Archfiend, Stardust Dragon, Black Rose Dragon.
 depois | Depois vá pra Batalha:
-atacar | Blackwing - Sirocco the Dawn (2200) ataca Amazoness Paladin (ATK 1700) · 500 de dano.
-letal | Com o campo dele limpo, Blackwing - Kalut the Moon Shadow, Mist Wurm atacam direto: 4100 de dano (4600 somando as batalhas), ele tem 700 LP.
+atacar | Blackwing - Shura the Blue Flame (2000) ataca Amazoness Paladin (ATK 1700) · 300 de dano.
+letal | Com o campo dele limpo, Blackwing - Blizzard the Far North, Blackwing - Kalut the Moon Shadow, Blackwing - Kalut the Moon Shadow, Blackwing - Sirocco the Dawn atacam direto: 6900 de dano (7200 somando as batalhas), ele tem 700 LP.
 
 ### escolher regulador (Mist Wurm)
 material | Escolha Blackwing - Blizzard the Far North (nível 2, 1500 ATK).
@@ -65,7 +65,6 @@ baixar | Trap Dustshoot: usa no começo do turno dele, com a mão cheia.
 baixar | Mystical Space Typhoon: deixe armada antes de passar.
 guardar | Icarus Attack: segure na mão. Precisa de um monstro Winged Beast seu em campo pra ativar.
 guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
-baixar | Mystical Space Typhoon: Melhor baixar e usar no fim do turno dele ou quando ele ativar a carta (pega ela sem chance de resposta).
 info | Heavy Storm: Só 1 carta dele: não vale gastar. Use o Tufão nela e guarde esta.
 
 ### ele com 3 baixadas
@@ -75,16 +74,16 @@ baixar | Trap Dustshoot: usa no começo do turno dele, com a mão cheia.
 baixar | Mystical Space Typhoon: deixe armada antes de passar.
 guardar | Icarus Attack: segure na mão. Precisa de um monstro Winged Beast seu em campo pra ativar.
 guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
-baixar | Mystical Space Typhoon: Melhor baixar e usar no fim do turno dele ou quando ele ativar a carta (pega ela sem chance de resposta).
 
 ### Yubel no campo dele
 ativar | Brionac, Dragon of the Ice Barrier: Devolve pra mão Yubel (não dá pra tirar em batalha). Custo: descarte as cartas que você menos vai usar.
-ativar | Icarus Attack: Destrói Yubel (não dá pra tirar em batalha). Cuidado: destruir ele invoca outro do cemitério/deck dele. Custo: tribute Blackwing - Blizzard the Far North (o que faz menos falta).
-especial | Sincro: Stardust Dragon (2500): protege contra destruição. Use Blackwing - Blizzard the Far North + Brionac, Dragon of the Ice Barrier. Use o efeito de Brionac, Dragon of the Ice Barrier antes.
-especial | Ou Thought Ruler Archfiend (2700). Use Blackwing - Blizzard the Far North + Brionac, Dragon of the Ice Barrier. Use o efeito de Brionac, Dragon of the Ice Barrier antes.
+info | Icarus Attack: ficou fora do plano deste turno (dá menos dano: 2300 contra 3600 sem ela).
+info | Stardust Dragon: ficou fora do plano deste turno (dá menos dano: 2500 contra 3600 sem ela).
+info | Thought Ruler Archfiend: ficou fora do plano deste turno (dá menos dano: 2700 contra 3600 sem ela).
 guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
 depois | Depois vá pra Batalha:
-atacar | Stardust Dragon ataca direto (2500).
+atacar | Blackwing - Blizzard the Far North ataca direto (1300).
+atacar | Brionac, Dragon of the Ice Barrier ataca direto (2300).
 
 ### Batalha contra Encarnação do Terror
 aviso | Não ataque Yubel - Terror Incarnate: quando é atacado, você toma dano igual ao ATK do seu atacante e ele não morre. Tire ele com efeito (devolver pra mão, banir).
@@ -162,7 +161,9 @@ depois | Se o virado sair, Ryko, Lightsworn Hunter, Chimeratech Fortress Dragon 
 ### combo Regressado
 letal | Combo: Machina Fortress descartando Jinzo + Cyber Dragon, depois Normal Summon de Armageddon Knight mandando Jinzo - Returner pro cemitério: ele traz o Jinzo de volta. Campo: 2500 + 2400 + 1400 = 6300, é letal (6000 LP).
 depois | Depois vá pra Batalha:
+letal | Ataque direto soma 6300 e ele tem 6000 LP.
 atacar | Armageddon Knight ataca direto (1400).
+atacar | Jinzo ataca direto (2400).
 atacar | Machina Fortress ataca direto (2500).
 
 ### descarte Fortaleza
@@ -183,11 +184,12 @@ atacar | Dark Armed Dragon ataca direto (2800).
 
 ### Jinzo com Mascara (equip rastreado)
 ativar | Mystical Space Typhoon: Destrua Mask of the Accursed: é ela que trava o seu jogo.
-especial | Chimeratech Fortress Dragon: usando Jinzo + Cyber Dragon, entra com 2000 de ATK (seus materiais que podiam atacar somavam 2100). Jinzo não podia atacar: vira material útil e o equipamento dele vai junto pro cemitério.
+info | Chimeratech Fortress Dragon: ficou fora do plano deste turno (dá menos dano: 4800 contra 7300 sem ela).
 ativar | Dark Armed Dragon: entra sem gastar sua Normal Summon. Depois use o efeito (até 3 vezes, banindo DARK do cemitério): Destrói Dunames Dark Witch.
 aviso | Trava dele (Mask of the Accursed): Jinzo não pode atacar (equipado). Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
 depois | Depois vá pra Batalha:
-atacar | Chimeratech Fortress Dragon ataca direto (2000).
+atacar | Cyber Dragon ataca direto (2100).
+atacar | Jinzo ataca direto (2400).
 atacar | Dark Armed Dragon ataca direto (2800).
 
 ### Regressado sozinho

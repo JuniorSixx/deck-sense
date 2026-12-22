@@ -1,0 +1,8 @@
+
+### Yubel com Brionac e Icaro: usa Brionac e nao gasta o Icaro
+ativar | Brionac, Dragon of the Ice Barrier: Devolve pra mão Yubel (não dá pra tirar em batalha). Custo: descarte as cartas que você menos vai usar.
+info | Icarus Attack: ficou fora do plano deste turno (dá menos dano: 2300 contra 3600 sem ela).
+guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Blizzard the Far North ataca direto (1300).
+atacar | Brionac, Dragon of the Ice Barrier ataca direto (2300).

@@ -1,0 +1,8 @@
+
+### Mask + Tufao + Chimeratech: prefere nao fundir (4500 vs 2000)
+ativar | Mystical Space Typhoon: Destrua Mask of the Accursed: é ela que trava o seu jogo.
+info | Chimeratech Fortress Dragon: ficou fora do plano deste turno (dá menos dano: 2000 contra 4500 sem ela).
+aviso | Trava dele (Mask of the Accursed): Jinzo não pode atacar (equipado). Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon ataca direto (2100).
+atacar | Jinzo ataca direto (2400).
