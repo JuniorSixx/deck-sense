@@ -1,0 +1,7 @@
+
+### Nobleman Crossout + Extermination com Cyber Dragon virado pra cima e cartas baixadas
+ativar | Nobleman of Crossout: Bane o monstro virado pra baixo dele. Sem chance de efeito de virar.
+ativar | Nobleman of Extermination: Bane uma carta baixada dele.
+depois | Depois vá pra Batalha:
+aviso | Nenhum monstro seu passa Cyber Dragon (ATK 2100). Não ataque ele.
+atacar | Blackwing - Shura the Blue Flame (1800) ataca primeiro o monstro virado dele (o que faz menos falta). Pode ser um de virar que destrói.

@@ -1,0 +1,6 @@
+
+### Catastor + Dark End Dragon contra Stardust Dragon (WIND)
+ativar | Dark End Dragon: Manda pro cemitério Stardust Dragon. O seu Dark End Dragon perde 500 de ATK/DEF.
+depois | Depois vá pra Batalha:
+atacar | Ally of Justice Catastor (2200) ataca Stardust Dragon (ATK 2500): o efeito dele tira o alvo antes do cálculo de dano.
+depois | Com o campo dele limpo, Dark End Dragon ataca direto: 2600 de dano.
