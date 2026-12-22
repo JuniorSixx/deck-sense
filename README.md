@@ -57,3 +57,17 @@ Na aba **Partida**, embaixo:
 ## Se o site atualizar e parar de funcionar
 
 O assistente procura os módulos do site pelo nome (`runtime-*.js` e `main-*.js`) e pelo conteúdo. Se o site mudar muito, o painel mostra uma mensagem de erro. Aí é só me mandar o print que eu ajusto.
+
+## Decks
+
+A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK e Blackwing. No site, use **Import deck** e escolha o arquivo.
+
+## Testes
+
+Precisa do Node 18 ou mais novo. Na pasta do projeto:
+
+```
+sh tests/rodar.sh
+```
+
+Os cenários ficam em `tests/cenarios/`: turnos reais dos duelos e os casos da revisão do Cursor. O cenário `geral` é comparado com `geral.esperado.txt`. Se uma mudança alterar alguma sugestão, aparece a diferença.

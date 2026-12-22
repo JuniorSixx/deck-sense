@@ -33,8 +33,18 @@
   const big = (v) => JSON.parse(JSON.stringify(v ?? null, (k, x) => (typeof x === 'bigint' ? Number(x) : x)));
 
   // ---------- cartas ----------
+  const cardCache = new Map();
+  let cardCachePt = null;
   function card(code) {
     code = Number(code);
+    if (cardCachePt !== S.pt) { cardCache.clear(); cardCachePt = S.pt; } // texto em PT chegou: refaz
+    const hit = cardCache.get(code);
+    if (hit) return hit;
+    const c = cardRaw(code);
+    if (S.byCode.size) cardCache.set(code, c);
+    return c;
+  }
+  function cardRaw(code) {
     const d = S.byCode.get(code);
     const pt = S.pt && S.pt.cards && S.pt.cards[code];
     return {
@@ -321,7 +331,7 @@
     });
   }
   const seen = (p, code, how) => {
-    if (S.me == null || p !== opp() || !code) return;
+    if (!trusted() || p !== opp() || !code) return;
     const prev = S.oppSeen.get(code) || { n: 0, how };
     S.oppSeen.set(code, { n: prev.n + 1, how });
   };
@@ -391,7 +401,14 @@
         const faceup = (to.position & (POS.FU_ATK | POS.FU_DEF)) !== 0;
         const publicDest = to.location === LOC.GRAVE || (to.location === LOC.REMOVED && faceup) ||
           ((to.location === LOC.MZONE || to.location === LOC.SZONE) && faceup);
-        if (publicDest && m.card && !S.oppSeen.has(Number(m.card))) seen(from.controller ?? to.controller, m.card, 'mostrou');
+        // carta vai pro cemitério/banidos do DONO (roubada volta pro dono)
+        const owner = to.location === LOC.GRAVE || to.location === LOC.REMOVED ? to.controller ?? from.controller : from.controller ?? to.controller;
+        if (publicDest && m.card && !S.oppSeen.has(Number(m.card))) seen(owner, m.card, 'mostrou');
+        // equipamento ou monstro equipado saiu da zona: a ligação acaba
+        if (S.equips && S.equips.length && (from.location === LOC.MZONE || from.location === LOC.SZONE)) {
+          const same = (x) => x && x.controller === from.controller && x.sequence === from.sequence;
+          S.equips = S.equips.filter((e) => !(from.location === LOC.SZONE ? same(e.eq) : same(e.tg)));
+        }
         break;
       }
       case MSG.CONFIRM_CARDS:
@@ -480,6 +497,7 @@
     }
     const pool = [...atk];
     let cleared = true;
+    let dealt = 0; // dano que já entra atacando monstros (incluindo perfurante)
     const known = targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def));
     const boosts = (st.players[S.me].hand || []).map((h) => card(h.code)).filter((c) => /damage step/i.test(c.textEn) && /gains? (\d+) ATK/i.test(c.textEn) && handEffect(c))
       .map((c) => ({ code: c.code, plus: +c.textEn.match(/gains? (\d+) ATK/i)[1], arche: (c.textEn.match(/your "([^"]+)" monster/i) || [])[1] }));
@@ -492,10 +510,13 @@
         continue;
       }
       const need = t.atkPos ? t.atk : t.def;
-      const i = pool.findIndex((a) => a.atk > need);
+      // o atacante mais fraco que passa: os fortes sobram pro ataque direto (mais dano no total)
+      let i = -1;
+      pool.forEach((a, j) => { if (a.atk > need && (i < 0 || a.atk < pool[i].atk)) i = j; });
       if (i >= 0) {
         const a = pool.splice(i, 1)[0];
-        const dmg = t.atkPos ? a.atk - t.atk : 0;
+        const dmg = t.atkPos ? a.atk - t.atk : piercing(a.code) ? a.atk - t.def : 0;
+        dealt += dmg;
         out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def})${dmg ? ` · ${dmg} de dano` : ''}.`));
       } else {
         // bônus da mão na Etapa de Dano (Kalut): vira a batalha?
@@ -504,7 +525,8 @@
         if (a) {
           boosts.splice(boosts.indexOf(boost), 1);
           pool.splice(pool.indexOf(a), 1);
-          const dmg = t.atkPos ? a.atk + boost.plus - t.atk : 0;
+          const dmg = t.atkPos ? a.atk + boost.plus - t.atk : piercing(a.code) ? a.atk + boost.plus - t.def : 0;
+          dealt += dmg;
           out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> e você usa <b>${esc(card(boost.code).name)}</b> da mão na batalha (+${boost.plus} = ${a.atk + boost.plus})${dmg ? ` · ${dmg} de dano` : ''}.`));
           continue;
         }
@@ -536,13 +558,18 @@
     }
     if (cleared && pool.length) {
       const total = pool.reduce((s, a) => s + a.atk, 0);
-      out.push(step(total >= op.lp ? 'letal' : 'depois', 0, `Com o campo dele limpo, ${pool.map((a) => `<b>${esc(a.name)}</b>`).join(', ')} ${pool.length > 1 ? 'atacam' : 'ataca'} direto: ${total} de dano.`));
+      const sum = total + dealt;
+      out.push(step(sum >= op.lp ? 'letal' : 'depois', 0, `Com o campo dele limpo, ${pool.map((a) => `<b>${esc(a.name)}</b>`).join(', ')} ${pool.length > 1 ? 'atacam' : 'ataca'} direto: ${total} de dano${dealt ? ` (${sum} somando as batalhas)` : ''}${sum >= op.lp ? `, ele tem ${op.lp} LP` : ''}.`));
+    } else if (dealt >= op.lp) {
+      out.unshift(step('letal', 0, `As batalhas somam <b>${dealt}</b> de dano e ele tem ${op.lp} LP${setST ? ', se as cartas baixadas dele não pararem' : ''}.`));
     }
     if (setST) out.push(step('aviso', 0, `${setST} carta(s) baixada(s) dele: ataque do menos valioso pro mais valioso.`));
     return out;
   }
 
   // avalia uma magia/armadilha que dá pra ativar agora: [texto, prioridade]
+  // ainda tem Battle Phase neste turno pra você?
+  const bpLeft = () => (S.prompt && S.prompt.type === MSG.SEL_IDLE ? !!(S.prompt.to_bp ?? S.prompt.can_battle_phase) : S.turnPlayer === S.me && S.phase !== 256 && S.phase !== 512);
   function adviceForActivation(c, st, ctx = {}) {
     const me = st.players[S.me], op = st.players[opp()];
     const oppMon = op.monsters.filter(Boolean).length, myMon = me.monsters.filter(Boolean).length;
@@ -619,7 +646,7 @@
     }
     if (textHas(c, /special summon .*(from|in) (either|your|a) (graveyard|gy)\b/i)) return gy.length ? [`Melhor alvo no cemitério: <b>${esc(gy[0].name)}</b> (${gy[0].atk}).`, gy[0].atk >= 1800 ? 2 : 1] : ['Cemitério sem monstro bom.', -1];
     if (textHas(c, /face-down defen[cs]e position/i) && isSpell(c)) return ['Melhor em resposta: no turno dele ou quando ele atacar.', 0];
-    if (isSpell(c) && c.type & TYPE.EQUIP) return ['Equipe no monstro que vai atacar.', 1];
+    if (isSpell(c) && c.type & TYPE.EQUIP) return bpLeft() ? ['Equipe no monstro que vai atacar.', 1] : ['Sem batalha neste turno: guarde pro próximo.', 0];
     if (/place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(c.textEn || '') && /special summon this card/i.test(c.textEn || '')) {
       const d = cheapDiscard(st, 0, 1, 0);
       const myLvs = me.monsters.filter((m) => m && m.faceup).map((m) => m.level || card(m.code).level || 0);
@@ -637,7 +664,7 @@
   // ---------- helpers de batalha / sincro / bomba de ATK ----------
   const isTuner = (code) => (Number((S.byCode.get(Number(code)) || {}).type) & TYPE.TUNER) !== 0;
   const inArche = (code, arche) => !!arche && card(code).nameEn.includes(arche);
-  const piercing = (code) => /piercing/i.test(card(code).textEn);
+  const piercing = (code) => /piercing|defense position monster whose def is lower than (?:the )?atk of this card, inflict the difference/i.test(card(code).textEn || '');
 
   // o que um monstro dele faz em batalha, lido do texto da carta
   const _thr = new Map();
@@ -702,6 +729,7 @@
   // reduzir ATK/DEF à metade (Ventoa/Gale) ou zerar: vale se abre um ataque
   function halveAdvice(c, st) {
     if (!/become half|halve/i.test(c.textEn || '')) return null;
+    if (!bpLeft()) return ['Sem batalha neste turno: guarde.', -1];
     const me = st.players[S.me], op = st.players[opp()];
     const mine = me.monsters.filter((m) => m && m.faceup && m.atkPos).map((m) => m.atk || 0);
     const opps = op.monsters.filter((m) => m && m.known && m.faceup && !threatInfo(m.code).reflect && !threatInfo(m.code).noBattle).sort((a, b) => b.atk - a.atk);
@@ -757,10 +785,11 @@
         if (k.atkCap != null) r.atkCap = Math.min(r.atkCap ?? 1e9, k.atkCap);
         if (k.lvCap != null) r.lvCap = Math.min(r.lvCap ?? 99, k.lvCap);
         if (k.noAttack && pl === opp()) r.noAttack = true;
-        if (k.trapLock) r.trapLock = true;
+        if (k.trapLock) { r.trapLock = true; r.trapSrc = r.trapSrc || f.code; }
         if (k.gyBanish) r.gyBanish = true;
         if (k.equipNoAtk && pl === opp() && f.z === 's') r.equipNoAtk++;
-        if (pl === opp()) { r.src.push(f.code); r.oppTargets.push({ ...f, k }); }
+        const restricts = k.noAttack || k.atkCap != null || k.lvCap != null || k.trapLock || k.gyBanish || k.equipNoAtk;
+        if (pl === opp() && restricts) { r.src.push(f.code); r.oppTargets.push({ ...f, k }); }
       }
     }
     const myFace = st.players[S.me].monsters.filter((m) => m && m.faceup);
@@ -918,6 +947,7 @@
   function pumpAdvice(c, st, extra = []) {
     const info = pumpInfo(c);
     if (!info) return null;
+    if (!bpLeft()) return ['Sem batalha neste turno: guarde pro próximo.', -1];
     const me = st.players[S.me], op = st.players[opp()];
     const field = [...me.monsters.filter((m) => m && m.faceup).map((m) => ({ code: m.code, atk: m.atk, atkPos: m.atkPos })), ...extra.map((x) => ({ ...x, atkPos: true }))];
     const arch = field.filter((m) => inArche(m.code, info.arche));
@@ -1218,12 +1248,12 @@
         const fam = opFace.filter((x) => inArche(x.code, pi.arche)).reduce((a, x) => a + (x.atk || 0), 0);
         if (fam > threat) { threat = fam; why = `${esc(card(m.code).name)} com o efeito dele (até ${fam})`; }
       }
-      const inMain2 = S.phase === 256;
+      const willBattle = bpLeft() && !locks(st).noAttack;
       for (const pc of p.pos_changes || []) {
         const m = me.monsters[pc.sequence];
         if (!m || !m.faceup || !m.atkPos || m.code !== pc.code || !threat) continue;
         const beatsSomething = !oppAny || op.monsters.some((o) => o && o.known && !threatInfo(o.code).noBattle && m.atk > (o.atkPos ? o.atk : o.def));
-        if (!inMain2 && beatsSomething) continue; // vai atacar com ele
+        if (willBattle && beatsSomething) continue; // vai atacar com ele
         if (m.atk >= threat) continue;
         const c = card(m.code);
         out.push(step('defesa', c.code, `Mude <b>${esc(c.name)}</b> (${m.atk}) pra <b>defesa</b>: em ataque ele perde pra ${why} e você toma ${threat - m.atk} de dano.${(m.def || 0) > threat ? ` Em defesa (${m.def}) ele aguenta.` : ''}`));
@@ -1268,7 +1298,7 @@
         .filter((c) => !acts.some((a) => a.c.code === c.code && a.adv[1] >= 2))
         .map((c) => ({ c, r: trapRelevance(c, st) })).sort((a, b) => b.r[0] - a.r[0]);
       for (const x of uniq) {
-        if (locks(st).trapLock && isTrap(x.c)) { out.push(step('guardar', x.c.code, `<b>${esc(x.c.name)}</b>: segure. Com ${esc(card(locks(st).src.find((c) => lockKind(c).trapLock)).name)} em campo, armadilha não ativa.`)); continue; }
+        if (locks(st).trapLock && isTrap(x.c)) { out.push(step('guardar', x.c.code, `<b>${esc(x.c.name)}</b>: segure. Com ${esc(card(locks(st).trapSrc).name)} em campo${me.monsters.some((m) => m && m.faceup && m.code === locks(st).trapSrc) ? ' (o seu)' : ''}, armadilha não ativa.`)); continue; }
         if (x.r[0] >= 2 && room > 0) { room--; out.push(step('baixar', x.c.code, `<b>${esc(x.c.name)}</b>: ${x.r[1]}`)); }
         else out.push(step('guardar', x.c.code, `<b>${esc(x.c.name)}</b>: segure na mão. ${x.r[0] < 2 ? x.r[1].charAt(0).toUpperCase() + x.r[1].slice(1) : `Você já vai ter ${maxTotal} cartas baixadas; uma Tempestade Pesada${stormSeen ? ' ou Ciclone' : ''} levaria todas.`}`));
       }
@@ -1608,7 +1638,7 @@
       for (const fmt of ['edison', 'goat']) {
         try {
           const errs = S.validator({ main: d.main, extra: d.extra, side: d.side }, { format: fmt });
-          lines.push(errs.length ? `<span class="warn">${fmt.toUpperCase()}: ${errs.slice(0, 4).join(' · ')}</span>` : `<span class="ok">${fmt.toUpperCase()}: deck válido.</span>`);
+          lines.push(errs.length ? `<span class="warn">${fmt.toUpperCase()}: ${errs.slice(0, 4).map(esc).join(' · ')}</span>` : `<span class="ok">${fmt.toUpperCase()}: deck válido.</span>`);
         } catch { /* ignora */ }
       }
     }
@@ -1747,7 +1777,7 @@
     const img = (code, cls = '') => (code && IMG(code) ? `<img class="${cls}" loading="lazy" src="${IMG(code)}" alt="">` : '');
     const cardRow = (code, meta = '') => {
       const c = card(code);
-      return `<div class="card">${img(code)}<div><div class="n">${esc(c.name)}</div><div class="m">${esc(kindLabel(c))}${meta ? ' · ' + meta : ''}</div></div><div class="tx">${esc(c.text)}</div></div>`;
+      return `<div class="card" data-code="${code}">${img(code)}<div><div class="n">${esc(c.name)}</div><div class="m">${esc(kindLabel(c))}${meta ? ' · ' + meta : ''}</div></div><div class="tx">${esc(c.text)}</div></div>`;
     };
     const facedown = (label) => `<div class="fd"><span></span><div>${label}</div></div>`;
     const ACTION = new Set(['ativar', 'especial', 'invocar', 'baixar', 'atacar', 'depois']);
@@ -1771,7 +1801,7 @@
       let html = sub;
       if (tab === 'jog') {
         if (!S.duel || !st) html += '<div class="empty">Entre num duelo que eu começo a ajudar.</div>';
-        else html += stepsHtml(suggestions(st));
+        else html += stepsHtml(S.lastAdvice && S.lastAdviceFor === S.prompt && S.lastAdviceState === st ? S.lastAdvice : suggestions(st));
         if (S.duel) html += `<div class="side">Seu lado: <span class="seg"><button data-me="0" class="${S.me === 0 ? 'on' : ''}">Jogador 1</button><button data-me="1" class="${S.me === 1 ? 'on' : ''}">Jogador 2</button></span>${S.manualMe ? '<span>(manual)</span>' : !S.meConfirmed ? '<span>(descobrindo…)</span>' : ''}</div>`;
       } else if (tab === 'car') {
         if (!st || !trusted()) html += '<div class="empty">Disponível durante o duelo (depois que eu souber seu lado).</div>';
@@ -1818,7 +1848,12 @@
           html += `<div style="margin-top:4px">${deckReport(decks[deckSel])}</div>`;
         }
       }
+      // não perde a rolagem nem fecha a carta que você abriu pra ler
+      const keepTop = body.scrollTop;
+      const opened = new Set([...body.querySelectorAll('.card.open')].map((e) => e.dataset.code || e.textContent.slice(0, 40)));
       body.innerHTML = html;
+      if (opened.size) body.querySelectorAll('.card').forEach((e) => { if (opened.has(e.dataset.code || e.textContent.slice(0, 40))) e.classList.add('open'); });
+      body.scrollTop = keepTop;
     }
     return { host, render, status: (m) => { statusMsg = m; render(); } };
   })();
@@ -1830,6 +1865,7 @@
       S.state = readState();
       S.lastAdvice = S.state && S.prompt ? suggestions(S.state) : null;
       S.lastAdviceFor = S.prompt;
+      S.lastAdviceState = S.state;
       ui.render();
     }, 120);
   }

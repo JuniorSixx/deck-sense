@@ -1,0 +1,36 @@
+const fs=require('fs');
+const el=()=>({style:{},classList:{toggle(){}},addEventListener(){},textContent:'',innerHTML:'',querySelector:()=>el(),querySelectorAll:()=>[],appendChild(){},getBoundingClientRect:()=>({})});
+global.window=globalThis;global.addEventListener=()=>{};global.removeEventListener=()=>{};
+global.document={createElement:()=>({...el(),attachShadow:()=>el()}),querySelector:()=>null,querySelectorAll:()=>[],body:el(),documentElement:el()};
+global.getComputedStyle=()=>({fontFamily:''});
+const store={};global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v,removeItem:k=>delete store[k]};
+performance.getEntriesByType=()=>[];
+eval(fs.readFileSync(require('path').join(__dirname,'..','.build','test.js'),'utf8'));
+const {S}=window.__DA_TEST();
+for(const c of JSON.parse(fs.readFileSync(require('path').join(__dirname,'..','cards.json'),'utf8'))) S.byCode.set(+c.id,c);
+const C=c=>S.byCode.get(c);
+const mon=(code,seq,o={})=>({seq,faceup:true,atkPos:true,known:true,code,atk:+C(code).atk,def:+C(code).def,level:+C(code).level,...o});
+const H=(arr)=>arr.map(c=>({code:c,atk:+C(c).atk,def:+C(c).def,level:+C(c).level}));
+const mk=(c,seq,loc=2)=>({code:c,controller:1,location:loc,sequence:seq});
+const show=(t)=>{console.log('\n### '+t);console.log(window.__DA_SUG(S.state).join('\n'));};
+S.me=1;S.meConfirmed=true;S.turnPlayer=1;S.duel={};S.phase=4;
+const opEmpty={lp:8000,monsters:[null,null,null,null,null],spells:[{faceup:false},{faceup:false},null],grave:[],removed:[]};
+const CARD=c=>window.__DA_TEST().S.byCode.get(c);
+const ev=(code,p)=>({kind:'activate',player:p,card:{code,nameEn:C(code).name,name:C(code).name,textEn:C(code).desc,type:+C(code).type}});
+
+C(33420078).desc='If this card is in your Graveyard: You can place 1 card from your hand on top of the Deck; Special Summon this card. Banish it when it leaves the field.';
+S.turnPlayer=1;S.phase=4;S.lastEvent=null;
+const T4=()=>({players:[{...opEmpty,lp:8000,handSize:3,monsters:[mon(2830619,0),mon(85087012,1),null,null,null],spells:[null,null],grave:[37742478]},{lp:6400,monsters:[null,null,null,null,null],spells:[null],grave:[33420078,28985331,42940404,42940404,5556499,5556499],removed:[],hand:H([28985331,77585513]),deck:[4906301,65192027],extra:[50321796,27315304]}]});
+S.state=T4();
+S.prompt={type:11,player:1,summons:[mk(28985331,0)],special_summons:[],pos_changes:[],monster_sets:[mk(28985331,0),mk(77585513,1)],spell_sets:[],activates:[],to_bp:true};
+show('T4 antes da Normal: Espalha-praga no cemiterio');
+S.state.players[1].monsters=[mon(28985331,0),null,null,null,null];S.state.players[1].hand=H([77585513]);
+S.prompt={type:11,player:1,summons:[],special_summons:[],pos_changes:[],monster_sets:[],spell_sets:[],activates:[mk(33420078,0,16)],to_bp:true};
+show('T4 depois de invocar o Cavaleiro');
+
+S.state=T4();S.state.players[1].hand=H([28985331,77585513]);
+S.prompt={type:12,player:1,code:28985331};show('sim/nao do Cavaleiro');
+S.myAct=77565204;
+S.prompt={type:15,player:1,min:1,max:1,selects:[42940404,5556499,77585513,4906301].map((c,i)=>({code:c,controller:1,location:1,sequence:i}))};
+show('Fusao Futura: escolher material pro cemiterio');
+process.exit(0);

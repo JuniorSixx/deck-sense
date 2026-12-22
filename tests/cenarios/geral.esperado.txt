@@ -1,0 +1,195 @@
+
+### turno 4: Shura virado
+ativar | Black Whirlwind: Ative antes da Normal Summon: quando você invocar, ela busca um monstro no deck.
+virar | Blackwing - Shura the Blue Flame (1800) está virado pra baixo: vire ele (Invocação-Virar). Não gasta sua Normal Summon.
+invocar | Blackwing - Kalut the Moon Shadow (1400).
+info | Blackwing - Sirocco the Dawn pediria tributar Blackwing - Shura the Blue Flame. Não vale a troca.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Kalut the Moon Shadow ataca direto (1400).
+
+### Sirocco + Shura vs Paladin 1800 (chain)
+info | Blackwing - Sirocco the Dawn: Dá o mesmo dano (2000) com ou sem o efeito. Sem ele você ataca com todos e ainda pode destruir mais monstros dele.
+
+### Sirocco + Shura, campo dele vazio, 3500 LP
+ativar | Blackwing - Sirocco the Dawn: Use em Blackwing - Sirocco the Dawn: vai pra 3800 de ATK e dá 3800 de dano. É letal. Só ele ataca neste turno; os outros ficam parados.
+
+### Kalut: Shura 1800 ataca Paladin 2000
+ativar | Blackwing - Kalut the Moon Shadow: Seu monstro tem 1800 e Amazoness Paladin tem 2000: com +1400 vai pra 3200 e vence. Use.
+
+### 5 monstros: sincro
+especial | Sincro: Mist Wurm (2500): devolve 3 carta(s) dele pra mão, passa Amazoness Paladin. Use Blackwing - Blizzard the Far North + Blackwing - Kalut the Moon Shadow + Blackwing - Shura the Blue Flame.
+especial | Ou Blackwing - Silverwind the Ascendant (2800): destrói 1 monstro(s) dele (mas aí não tem Batalha), passa Amazoness Paladin. Use Blackwing - Blizzard the Far North + Blackwing - Kalut the Moon Shadow + Blackwing - Kalut the Moon Shadow.
+info | Outros Sincro possíveis agora: Blackwing Armor Master, Red Dragon Archfiend, Stardust Dragon, Black Rose Dragon.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Shura the Blue Flame (2000) ataca Amazoness Paladin (ATK 1700) · 300 de dano.
+letal | Com o campo dele limpo, Blackwing - Blizzard the Far North, Blackwing - Kalut the Moon Shadow, Blackwing - Kalut the Moon Shadow, Blackwing - Sirocco the Dawn atacam direto: 6900 de dano (7200 somando as batalhas), ele tem 700 LP.
+
+### escolher regulador (Mist Wurm)
+material | Escolha Blackwing - Blizzard the Far North (nível 2, 1500 ATK).
+info | Plano pra Mist Wurm: Blackwing - Blizzard the Far North + Blackwing - Kalut the Moon Shadow + Blackwing - Shura the Blue Flame. São os que fazem menos falta no campo.
+
+### escolher não-reguladores
+material | Escolha Blackwing - Kalut the Moon Shadow (nível 3, 1600 ATK).
+material | Escolha Blackwing - Shura the Blue Flame (nível 4, 2000 ATK).
+info | Plano pra Mist Wurm: Blackwing - Blizzard the Far North + Blackwing - Kalut the Moon Shadow + Blackwing - Shura the Blue Flame. São os que fazem menos falta no campo.
+
+### Vayu no cemitério, campo dele vazio com 2 baixadas
+ativar | Blackwing - Vayu the Emblem of Honor: Efeito no cemitério: bane o Blackwing - Vayu the Emblem of Honor junto com Blackwing - Sirocco the Dawn (também no cemitério) e traz Blackwing Armed Wing (2300) do Extra Deck, com efeitos negados. Não gasta Normal Summon.
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 2000 e ele tem 2000 LP, se as cartas baixadas dele não pararem.
+atacar | Blackwing - Sirocco the Dawn ataca direto (2000).
+
+### turno 3: Shura em campo, ele vazio
+guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Shura the Blue Flame ataca direto (1800).
+
+### efeito do Shura: escolher do deck
+material | Pegue Blackwing - Gale the Whirlwind: é Regulador: com ele em campo dá pra fazer Sincro (nível 3 + o seu monstro).
+info | Blackwing - Kalut the Moon Shadow rende mais na mão (efeito da mão); deixe no deck pra comprar depois.
+
+### tributo pro Sirocco
+material | Tribute Blackwing - Vayu the Emblem of Honor: tem efeito no cemitério, então ir pra lá é bom.
+info | Não tribute Blackwing - Shura the Blue Flame, é o mais valioso.
+
+### turno 9: batalha contra 1 virado, 500 LP
+atacar | Thought Ruler Archfiend (2700) ataca primeiro o monstro virado dele, é o mais forte e passa a maioria das defesas.
+letal | Se o virado sair, Blackwing - Kalut the Moon Shadow, Blackwing - Bora the Spear, Blackwing - Shura the Blue Flame atacam direto: 4900 de dano, ele tem 500 LP.
+
+### alvo do Tufão
+material | Escolha a carta dele com Mystical Space Typhoon, não a sua.
+
+### print: turno 2
+baixar | Solemn Judgment: nega a jogada grande dele (invocação forte ou Tempestade).
+baixar | Trap Dustshoot: usa no começo do turno dele, com a mão cheia.
+baixar | Mystical Space Typhoon: deixe armada antes de passar.
+guardar | Icarus Attack: segure na mão. Precisa de um monstro Winged Beast seu em campo pra ativar.
+guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
+baixar | Mystical Space Typhoon: Melhor baixar e usar no fim do turno dele ou quando ele ativar a carta (pega ela sem chance de resposta).
+info | Heavy Storm: Só 1 carta dele: não vale gastar. Use o Tufão nela e guarde esta.
+
+### ele com 3 baixadas
+ativar | Heavy Storm: Destrói 3 carta(s) dele. Ative antes de baixar suas armadilhas.
+baixar | Solemn Judgment: nega a jogada grande dele (invocação forte ou Tempestade).
+baixar | Trap Dustshoot: usa no começo do turno dele, com a mão cheia.
+baixar | Mystical Space Typhoon: deixe armada antes de passar.
+guardar | Icarus Attack: segure na mão. Precisa de um monstro Winged Beast seu em campo pra ativar.
+guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
+baixar | Mystical Space Typhoon: Melhor baixar e usar no fim do turno dele ou quando ele ativar a carta (pega ela sem chance de resposta).
+
+### Yubel no campo dele
+ativar | Brionac, Dragon of the Ice Barrier: Devolve pra mão Yubel (não dá pra tirar em batalha). Custo: descarte as cartas que você menos vai usar.
+ativar | Icarus Attack: Destrói Yubel (não dá pra tirar em batalha). Cuidado: destruir ele invoca outro do cemitério/deck dele. Custo: tribute Blackwing - Blizzard the Far North (o que faz menos falta).
+especial | Sincro: Stardust Dragon (2500): protege contra destruição. Use Blackwing - Blizzard the Far North + Brionac, Dragon of the Ice Barrier. Use o efeito de Brionac, Dragon of the Ice Barrier antes.
+especial | Ou Thought Ruler Archfiend (2700). Use Blackwing - Blizzard the Far North + Brionac, Dragon of the Ice Barrier. Use o efeito de Brionac, Dragon of the Ice Barrier antes.
+guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Não ataque Yubel: quando é atacado, você toma dano igual ao ATK do seu atacante e ele não morre. Tire ele com efeito (devolver pra mão, banir).
+
+### Batalha contra Encarnação do Terror
+aviso | Não ataque Yubel - Terror Incarnate: quando é atacado, você toma dano igual ao ATK do seu atacante e ele não morre. Tire ele com efeito (devolver pra mão, banir).
+
+### turno 8: Sirocco + Shura vs Pegaso
+invocar | Blackwing - Shura the Blue Flame (1800): sozinho não passa Crystal Beast Sapphire Pegasus (1800), mas seu Blackwing - Sirocco the Dawn (2000) já passa ele; este entra pra atacar também.
+info | Efeito de Blackwing - Sirocco the Dawn: Dá o mesmo dano (2000) com ou sem o efeito. Sem ele você ataca com todos e ainda pode destruir mais monstros dele.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Sirocco the Dawn (2000) ataca Crystal Beast Sapphire Pegasus (ATK 1800) · 200 de dano.
+depois | Com o campo dele limpo, Blackwing - Shura the Blue Flame ataca direto: 1800 de dano (2000 somando as batalhas).
+
+### Shura + Kalut na mão vs Pegaso
+invocar | Blackwing - Shura the Blue Flame (1800): sozinho não passa Crystal Beast Sapphire Pegasus (1800), mas ataque e use Blackwing - Kalut the Moon Shadow da mão na batalha (+1400 = 3200).
+guardar | Blackwing - Kalut the Moon Shadow: o efeito é usado da mão, guarde pra hora certa.
+depois | Depois vá pra Batalha:
+atacar | Ataque Crystal Beast Sapphire Pegasus com o monstro turbinado.
+
+### print turno 4
+baixar | Nada seu passa Blackwing - Sirocco the Dawn (2000) sem gastar tributo. Baixe Blackwing - Shura the Blue Flame em defesa (DEF 1200).
+defesa | Mude Blackwing - Kalut the Moon Shadow (1400) pra defesa: em ataque ele perde pra Blackwing - Sirocco the Dawn (2000) e você toma 600 de dano.
+baixar | Solemn Judgment: nega a jogada grande dele (invocação forte ou Tempestade).
+guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Blackwing - Sirocco the Dawn (ATK 2000). Não ataque ele.
+
+### 6 armadilhas na mão
+baixar | Solemn Judgment: nega a jogada grande dele (invocação forte ou Tempestade).
+baixar | Bottomless Trap Hole: pega o próximo monstro que ele invocar.
+baixar | Mirror Force: pega o ataque dele no próximo turno.
+guardar | Trap Dustshoot: segure na mão. Você já vai ter 3 cartas baixadas; uma Tempestade Pesada levaria todas.
+guardar | Legacy of Yata-Garasu: segure na mão. Você já vai ter 3 cartas baixadas; uma Tempestade Pesada levaria todas.
+guardar | Icarus Attack: segure na mão. Precisa de um monstro Winged Beast seu em campo pra ativar.
+
+### ele ativou Tempestade Pesada
+ativar | Solemn Judgment: negue, a Heavy Storm dele destruiria 3 carta(s) sua(s). Custa 4000 de LP.
+ativar | Legacy of Yata-Garasu: ative em resposta à Heavy Storm. Se não ativar agora, ela é destruída sem fazer nada.
+
+### Mensageiro da Paz
+ativar | Mystical Space Typhoon: Destrua Messenger of Peace: é ela que trava o seu jogo.
+invocar | Blackwing - Kalut the Moon Shadow (1400).
+aviso | Trava dele (Messenger of Peace): só monstro com menos de 1500 de ATK ataca. Invoque um monstro pequeno pra atacar. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+baixar | Bottomless Trap Hole: pega o próximo monstro que ele invocar.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Kalut the Moon Shadow ataca direto (1400).
+
+### Jinzo
+aviso | Trava dele (Jinzo): suas armadilhas não ativam. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+guardar | Bottomless Trap Hole: segure. Com Jinzo em campo, armadilha não ativa.
+baixar | Mystical Space Typhoon: deixe armada antes de passar.
+guardar | Blackwing - Kalut the Moon Shadow: o efeito é usado da mão, guarde pra hora certa.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Shura the Blue Flame (1800) ataca Jinzo e você usa Blackwing - Kalut the Moon Shadow da mão na batalha (+1400 = 3200) · 800 de dano.
+
+### Jinzo: Fortaleza + Fusão Futura
+ativar | Future Fusion: Revele Chimeratech Overdragon: manda 6 materiais do deck pro cemitério e ele chega na 2ª Standby com 4800 de ATK e pode atacar até 6 monstros. Quando ele entra, manda todas as suas outras cartas pro cemitério: deixe o campo vazio antes. Também enche o cemitério de Máquinas.
+especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descarte Gorz the Emissary of Darkness + Blackwing - Kalut the Moon Shadow (somam nível 10).
+invocar | Machina Gearframe (1800): sozinho não passa Dunames Dark Witch (1800), mas seu Machina Fortress (2500) já passa ele; este entra pra atacar também.
+depois | Depois vá pra Batalha:
+atacar | Machina Fortress (2500) ataca Dunames Dark Witch (ATK 1800) · 700 de dano.
+depois | Com o campo dele limpo, Machina Gearframe ataca direto: 1800 de dano (2500 somando as batalhas).
+
+### descarte pra Fortaleza
+material | Descarte Gorz the Emissary of Darkness + Blackwing - Kalut the Moon Shadow: é o que menos faz falta agora.
+
+### Fortaleza Quimeratech com Cyber + Regressado
+info | Chimeratech Fortress Dragon: não vale agora. Usaria Cyber Dragon + Jinzo - Returner (2700 de ATK somado) pra ficar com um monstro de 2000. Guarde pra quando ele tiver Máquina em campo pra você levar.
+depois | Depois vá pra Batalha:
+atacar | Jinzo - Returner ataca direto (600).
+atacar | Cyber Dragon ataca direto (2100).
+
+### turno 4: virado + 3 atacantes
+atacar | Chaos Sorcerer (2300) ataca primeiro o monstro virado dele, é o mais forte e passa a maioria das defesas.
+depois | Se o virado sair, Ryko, Lightsworn Hunter, Chimeratech Fortress Dragon atacam direto: 2200 de dano.
+
+### combo Regressado
+especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descarte Jinzo + Cyber Dragon (somam nível 11).
+invocar | Armageddon Knight (1400).
+letal | Combo: Machina Fortress descartando Jinzo + Cyber Dragon, depois Normal Summon de Armageddon Knight mandando Jinzo - Returner pro cemitério: ele traz o Jinzo de volta. Campo: 2500 + 2400 + 1400 = 6300, é letal (6000 LP).
+depois | Depois vá pra Batalha:
+atacar | Armageddon Knight ataca direto (1400).
+atacar | Machina Fortress ataca direto (2500).
+
+### descarte Fortaleza
+material | Descarte Jinzo + Cyber Dragon: no cemitério ele pode ser trazido de volta.
+
+### Cavaleiro escolhe do deck
+material | Pegue Jinzo - Returner: ele vai pro cemitério e traz de volta o Jinzo que já está lá.
+
+### Jinzo com Mascara
+ativar | Mystical Space Typhoon: Destrua Mask of the Accursed: é ela que trava o seu jogo.
+info | Chimeratech Fortress Dragon: não vale agora. Usaria Jinzo + Cyber Dragon (4500 de ATK somado) pra ficar com um monstro de 2000. Guarde pra quando ele tiver Máquina em campo pra você levar.
+ativar | Dark Armed Dragon: entra sem gastar sua Normal Summon. Depois use o efeito (até 3 vezes, banindo DARK do cemitério): Destrói Dunames Dark Witch.
+aviso | Trava dele (Mask of the Accursed): 1 monstro(s) seu(s) equipado(s) não pode(m) atacar. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon (2100) ataca Dunames Dark Witch (ATK 1800) · 300 de dano.
+depois | Com o campo dele limpo, Jinzo, Dark Armed Dragon atacam direto: 5200 de dano (5500 somando as batalhas).
+
+### Jinzo com Mascara (equip rastreado)
+ativar | Mystical Space Typhoon: Destrua Mask of the Accursed: é ela que trava o seu jogo.
+especial | Chimeratech Fortress Dragon: usando Jinzo + Cyber Dragon, entra com 2000 de ATK (seus materiais que podiam atacar somavam 2100). Jinzo não podia atacar: vira material útil e o equipamento dele vai junto pro cemitério.
+ativar | Dark Armed Dragon: entra sem gastar sua Normal Summon. Depois use o efeito (até 3 vezes, banindo DARK do cemitério): Destrói Dunames Dark Witch.
+aviso | Trava dele (Mask of the Accursed): Jinzo não pode atacar (equipado). Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon (2100) ataca Dunames Dark Witch (ATK 1800) · 300 de dano.
+depois | Com o campo dele limpo, Dark Armed Dragon ataca direto: 2800 de dano (3100 somando as batalhas).
+
+### Regressado sozinho
+baixar | Baixe Jinzo - Returner em defesa (DEF 1400): com 600 de ATK ele só serve de escudo; o efeito dele só vale com o Jinzo no cemitério.
