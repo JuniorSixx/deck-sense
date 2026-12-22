@@ -60,7 +60,7 @@ O assistente procura os módulos do site pelo nome (`runtime-*.js` e `main-*.js`
 
 ## Decks
 
-A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK e Blackwing. No site, use **Import deck** e escolha o arquivo.
+A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK, Blackwing e Chain Burn (Ricape, 9º no DDEV06). No site, use **Import deck** e escolha o arquivo.
 
 ## Testes
 

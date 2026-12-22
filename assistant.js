@@ -26,7 +26,7 @@
   const S = {
     lib: null, data: null, pt: null, byCode: new Map(), duel: null,
     synchro: null, me: null, manualMe: false, pending: null, prompt: null, lastEvent: null,
-    turn: 0, turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(),
+    turn: 0, chainLen: 0, turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(),
     mainMod: null, validator: null, idToPass: null,
   };
 
@@ -369,8 +369,8 @@
       return;
     }
     switch (t) {
-      case MSG.NEW_TURN: S.attackedSeqs.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
-      case MSG.NEW_PHASE: S.phase = m.phase; if (!inBattle(m.phase)) S.lastEvent = null; break;
+      case MSG.NEW_TURN: S.chainLen = 0; S.attackedSeqs.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
+      case MSG.NEW_PHASE: S.chainLen = 0; S.phase = m.phase; if (!inBattle(m.phase)) S.lastEvent = null; break;
       case MSG.WIN:
         S.over = m.player;
         pushLog(`fim de jogo — venceu ${who(m.player)}`);
@@ -391,11 +391,12 @@
         pushLog(`${who(p)} invocou ${c.name}`);
         break;
       }
-      case MSG.CHAIN_END: S.myAct = null; break;
+      case MSG.CHAIN_END: S.myAct = null; S.chainLen = 0; break;
       case MSG.CHAINING: {
         const p = m.controller ?? m.player;
         const c = card(m.code ?? m.card);
         S.lastEvent = { kind: 'activate', player: p, card: c, fromGrave: m.location === LOC.GRAVE };
+        S.chainLen = (S.chainLen || 0) + 1;
         S.acts.push({ player: p, code: c.code }); if (S.acts.length > 4) S.acts.shift();
         if (trusted() && p === S.me) S.myAct = c.code;
         seen(p, c.code, 'ativou');
@@ -620,6 +621,20 @@
     const oppMon = op.monsters.filter(Boolean).length, myMon = me.monsters.filter(Boolean).length;
     const oppST = op.spells.filter(Boolean).length, mySet = me.spells.filter((s) => s && !s.faceup).length;
     const gy = [...me.grave, ...op.grave].map(card).filter(isMonster).sort((a, b) => b.atk - a.atk);
+    if (burnDeck(st) && !isMonster(c)) {
+      const b = burnInfo(c);
+      if (b.any || b.draw || b.stall) {
+        const ib = idleBurn(st, ctx.activates);
+        if (ib && ib.total >= op.lp && ib.seq.length && (b.any || b.draw)) {
+          if (ib.seq[0].code === c.code) return [`Queima letal agora: ${ib.seq.map((x) => `<b>${esc(x.c.name)}</b>`).join(' → ')} (soma ${ib.total}, ele tem ${op.lp}). Comece por esta.`, 3];
+          return ['Entra na mesma corrente da queima letal.', 0];
+        }
+        const inHand = (me.hand || []).some((h) => h.code === c.code);
+        if (isSpell(c) && !(Number(c.type) & TYPE.QUICK) && b.fixed) return [`Tira ${b.fixed}. Mágica normal não entra em corrente: use pra fechar o jogo.`, 0.5];
+        if (b.reflect || b.swap || (b.stall && !b.any)) return [inHand ? 'Baixe e guarde pro ataque dele.' : 'Guarde pro ataque dele.', 0];
+        return [inHand ? 'Baixe e guarde: no turno dele, respondendo a uma jogada dele, a corrente fica maior.' : 'Guarde armada: no turno dele, respondendo a uma jogada dele, a corrente fica maior e rende mais.', 0];
+      }
+    }
     if (textHas(c, /draw (\d|a|one|two) cards?|send the top \d+ cards? of your deck/i) && isSpell(c) && (me.deckSize || 99) <= 4) return [`Seu deck tem só ${me.deckSize} carta(s): comprar ou mandar do deck pro cemitério pode te fazer perder por falta de carta.`, -1];
     if (textHas(c, /draw (\d|a|one|two) cards?/i) && isSpell(c)) {
       let extra = '';
@@ -894,10 +909,158 @@
   }
 
   // quanto vale deixar esta armadilha/rápida baixada agora: [nota, motivo]
+
+  // ---------- queima e corrente (qualquer deck, pelo texto da carta) ----------
+  const burnMemo = new Map();
+  function burnInfo(c) {
+    if (!c || !c.code || isMonster(c)) return {};
+    if (burnMemo.has(c.code)) return burnMemo.get(c.code);
+    const t = c.textEn || ''; let m; const r = {};
+    if ((m = t.match(/(\d+) damage to your opponent for each chain link/i))) r.perLink = +m[1];
+    else if ((m = t.match(/(\d+) damage to your opponent for each (?:face-up )?monster (?:they|your opponent|he|she) controls?/i))) r.perOppMon = +m[1];
+    else if ((m = t.match(/(\d+) damage to your opponent for each card in (?:their|your opponent'?s|his) hand and (?:on (?:their|your opponent'?s|his) (?:side of the )?field|they control)/i))) r.perOppCard = +m[1];
+    else if ((m = t.match(/(\d+) damage to your opponent for each effect monster on the field/i))) r.perEffMon = +m[1];
+    else if (/attack/i.test(t) && /inflict damage to your opponent equal to (?:its|the attacking monster'?s|that monster'?s) atk/i.test(t)) r.reflect = true;
+    else if (/opponent takes the battle damage you would have taken|battle damage you would (?:have )?taken?.{0,40}(?:your opponent takes|to your opponent) instead/i.test(t)) r.swap = true;
+    else if ((m = t.match(/inflict (\d+) damage to your opponent/i))) r.fixed = +m[1];
+    if ((m = t.match(/special summon (\d|two|three) .{0,40}tokens?.{0,80}(?:on|to) your opponent'?s (?:side of the )?field/i))) r.oppTokens = ({ two: 2, three: 3 })[m[1].toLowerCase()] || +m[1];
+    if (/\bdraw (?:\d|a|one|two) cards?|\bdraw [12]\b/i.test(t)) r.draw = true;
+    if (/you take no battle damage|cannot declare an attack|end the battle phase|negate the attack/i.test(t)) r.stall = true;
+    if ((m = t.match(/chain link (\d) or higher/i))) r.minLink = +m[1];
+    r.any = !!(r.perLink || r.perOppMon || r.perOppCard || r.perEffMon || r.reflect || r.swap || r.fixed || r.oppTokens);
+    burnMemo.set(c.code, r);
+    return r;
+  }
+  // deck de queima: 6+ cartas que causam dano direto entre as que você conhece do seu deck
+  function burnDeck(st) {
+    st = st || S.state;
+    if (!st || S.me == null || !st.players[S.me]) return false;
+    const me = st.players[S.me];
+    const codes = [...(me.deck || []), ...(me.hand || []).map((h) => h.code), ...(me.grave || []), ...(me.spells || []).filter((x) => x && x.code).map((x) => x.code)];
+    let n = 0;
+    for (const c of codes) if (burnInfo(card(c)).any && ++n >= 6) return true;
+    return false;
+  }
+  function burnValue(b, st, x = {}) {
+    const op = st.players[opp()], me = st.players[S.me];
+    const oppMons = op.monsters.filter(Boolean).length + (x.extraMons || 0);
+    if (b.perLink) return b.perLink * (x.link || 1);
+    if (b.perOppMon) return b.perOppMon * oppMons;
+    if (b.perOppCard) return b.perOppCard * ((op.handSize || 0) + oppMons + op.spells.filter(Boolean).length);
+    if (b.perEffMon) { const eff = (P) => P.monsters.filter((m) => m && (!m.faceup || !m.known || (Number(card(m.code).type) & TYPE.EFFECT))).length; return b.perEffMon * (eff(op) + eff(me)); }
+    if (b.reflect) return x.atk || 0;
+    if (b.swap) return x.battleDmg || 0;
+    return b.fixed || 0;
+  }
+  // ataque dele em andamento: ATK do atacante e o dano que você levaria
+  function attackCtx(st) {
+    const ev = S.lastEvent;
+    if (!(ev && ev.kind === 'attack' && ev.player === opp())) return null;
+    const opS = st.players[opp()], meS = st.players[S.me];
+    const am = ev.attacker ? opS.monsters[ev.attacker.sequence] : null;
+    const atk = am && am.known ? am.atk || 0 : 0;
+    const tg = ev.target && ev.target.controller === S.me ? meS.monsters[ev.target.sequence] : null;
+    const loses = tg ? (tg.atkPos ? atk >= (tg.atk || 0) : atk > (tg.def || 0)) : false;
+    const dmg = !tg ? atk : tg.atkPos && loses ? atk - (tg.atk || 0) : !tg.atkPos && loses && am && piercing(am.code) ? atk - (tg.def || 0) : 0;
+    return { atk, dmg, am, tg, loses };
+  }
+  // monta a corrente: o que entra agora, o que fica, e se a soma mata
+  function burnChainPlan(items, st, n) {
+    const ak = attackCtx(st);
+    const tokens = Math.max(0, ...items.map((x) => x.b.oppTokens || 0));
+    const fin = items.find((x) => x.b.perLink);
+    const others = items.filter((x) => x !== fin);
+    const val = (x) => burnValue(x.b, st, { extraMons: x.b.perOppMon || x.b.perOppCard ? tokens : 0, atk: ak ? ak.atk : 0, battleDmg: ak ? ak.dmg : 0 });
+    const atkBurns = ak ? others.filter((x) => x.b.reflect || x.b.swap).map((x) => ({ x, v: val(x) })).sort((a, b) => b.v - a.v) : [];
+    const plain = others.filter((x) => x.b.any && !x.b.reflect && !x.b.swap);
+    const draws = others.filter((x) => !x.b.any && x.b.draw);
+    const stalls = others.filter((x) => !x.b.any && !x.b.draw && x.b.stall);
+    const rest = others.filter((x) => !x.b.any && !x.b.draw && !x.b.stall);
+    const usable = others.filter((x) => !(x.b.reflect || x.b.swap) || ak);
+    const links = usable.length;
+    const plainSum = plain.reduce((s, x) => s + val(x), 0);
+    const finAll = fin ? fin.b.perLink * (n + links + 1) : 0;
+    const total = plainSum + (atkBurns[0] ? atkBurns[0].v : 0) + finAll;
+    // ordem: o que pega o ataque, dano que conta monstros dele antes dos tokens (os tokens resolvem antes), compras, o resto; corrente por último
+    const order = [...(atkBurns[0] ? [atkBurns[0].x] : []), ...plain.filter((x) => !x.b.oppTokens).sort((a, b) => val(b) - val(a)), ...plain.filter((x) => x.b.oppTokens), ...draws, ...stalls, ...rest, ...atkBurns.slice(1).map((a) => a.x)];
+    return { ak, fin, plain, draws, stalls, rest, atkBurns, total, finAll, links, order, val };
+  }
+  function chainBurnAdvice(raw, st, evRemovesMine, singleRm) {
+    const me = st.players[S.me], op = st.players[opp()];
+    const items = raw.map((r) => ({ code: r.code, c: card(r.code), b: burnInfo(card(r.code)) }));
+    if (!items.some((x) => x.b.any || x.b.draw)) return null;
+    const n = S.chainLen || 0;
+    const oppTurn = S.turnPlayer === opp();
+    const P = burnChainPlan(items, st, n);
+    const nm = (x) => `<b>${esc(x.c.name)}</b>`;
+    const ours = items.filter((x) => x.b.any || x.b.draw || x.b.stall);
+    const handled = new Set(ours.map((x) => x.code));
+    const steps = [];
+    if (P.total >= op.lp) {
+      const seq = [...P.order, ...(P.fin ? [P.fin] : [])];
+      for (const x of seq) handled.add(x.code);
+      steps.push(step('letal', 0, `Queima letal: ${seq.map(nm).join(' → ')} na mesma corrente${P.fin ? ` (${nm(P.fin)} por último, no elo ${n + P.links + 1}: ${P.finAll})` : ''}. Soma ${P.total} e ele tem ${op.lp} LP.`));
+      steps.push(step('ativar', seq[0].code, `${nm(seq[0])}: ative agora${seq.length > 1 ? ' e siga a corrente na ordem acima' : ''}.`));
+      return { steps, handled };
+    }
+    if (evRemovesMine) {
+      // a jogada dele destrói suas cartas baixadas: tudo que dá entra nesta corrente, corrente por último
+      const seq = [...P.order.filter((x) => !(x.b.reflect || x.b.swap) && !(x.b.stall && !x.b.any)), ...(P.fin ? [P.fin] : [])];
+      if (seq.length) {
+        for (const x of seq) handled.add(x.code);
+        const finV = P.fin ? P.fin.b.perLink * (n + seq.length) : 0;
+        steps.push(step('ativar', seq[0].code, `<b>${esc(seq[0].c.name)}</b>: ative já. A ${esc(S.lastEvent.card.name)} dele destruiria suas cartas baixadas, então use tudo nesta corrente: ${seq.map(nm).join(' → ')}${P.fin ? ` (${nm(P.fin)} por último: ${finV})` : ''}.`));
+        return { steps, handled };
+      }
+    }
+    const ak = P.ak;
+    let pick = null, why = '';
+    if (ak) {
+      const best = P.atkBurns[0];
+      if (best && best.v > 0) { pick = best.x; why = best.x.b.reflect ? `nega o ataque e devolve ${best.v} nele.` : `o dano dessa batalha (${best.v}) vai pra ele.`; }
+      else if (P.stalls.length && (ak.dmg >= me.lp || ak.dmg >= 1500)) { pick = P.stalls[0]; why = `segura o ataque (${ak.dmg} de dano${ak.dmg >= me.lp ? ', seria letal' : ''}).`; }
+    }
+    const good = n >= 1 || evRemovesMine || (oppTurn && S.phase === 512) || !!ak;
+    // num bom momento a corrente sai inteira: compras, dano que vale, e a corrente no fim se passar do elo 3
+    let seq = [];
+    if (good) {
+      const worth = P.plain.filter((x) => { const v = P.val(x); return v >= 1000 || (P.fin && v >= 500); });
+      seq = [...(pick ? [pick] : []), ...P.draws, ...worth].filter((x, i, a) => a.indexOf(x) === i);
+      if (P.fin && n + seq.length + 1 >= 3) seq.push(P.fin);
+      if (!pick && seq.length) { pick = seq[0]; why = pick.b.draw && !pick.b.any ? 'compra e deixa a corrente maior.' : pick.b.perLink ? `entra no elo ${n + 1}: ${pick.b.perLink * (n + 1)} de dano.` : `tira ${P.val(pick)}.`; }
+    } else if (pick) seq = [pick];
+    if (pick) {
+      const next = seq.slice(1);
+      const finLink = P.fin && next.includes(P.fin) ? n + seq.length : 0;
+      steps.push(step('ativar', pick.code, `${nm(pick)}: ${why}${next.length ? ` Depois, na mesma corrente: ${next.map(nm).join(' → ')}${finLink ? ` (${nm(P.fin)} no elo ${finLink}: ${P.fin.b.perLink * finLink})` : ''}.` : ''}`));
+    }
+    const held = ours.filter((x) => !seq.includes(x) && !seq.some((y) => y.code === x.code));
+    const reason = (x) => {
+      if (x.b.perLink) return `no fim de uma corrente longa (agora, no elo ${n + seq.length + 1}, tiraria ${x.b.perLink * (n + seq.length + 1)})`;
+      if (x.b.reflect || x.b.swap) return 'pro ataque dele';
+      if (x.b.any) { const v = P.val(x); return v ? `agora tiraria só ${v}` : 'agora não tira nada'; }
+      if (x.b.draw) return 'pra alongar a corrente quando ele ativar algo ou no fim do turno dele';
+      return 'pro ataque dele';
+    };
+    const seenH = new Set();
+    const parts = held.filter((x) => !seenH.has(x.code) && seenH.add(x.code)).map((x) => `${nm(x)} ${reason(x)}`);
+    if (parts.length) steps.push(step('info', 0, `Guarde: ${parts.join('; ')}.${!pick && !good ? ' Responda quando ele ativar algo, atacar ou no fim do turno dele: corrente maior tira mais.' : ''}`));
+    if (singleRm) steps.push(step('aviso', 0, `Se a <b>${esc(S.lastEvent.card.name)}</b> dele mira numa carta de queima sua, ative essa nesta corrente: senão ela é destruída sem fazer nada.`));
+    return { steps, handled };
+  }
+  // no seu turno: a corrente com o que está armado já mata?
+  function idleBurn(st, activates) {
+    const items = (activates || []).map((a) => ({ code: a.code, c: card(a.code), b: burnInfo(card(a.code)) })).filter((x) => x.b.any || x.b.draw || x.b.stall);
+    if (!items.length) return null;
+    const P = burnChainPlan(items, st, 0);
+    const seq = [...P.order, ...(P.fin ? [P.fin] : [])];
+    return { total: P.total, seq };
+  }
   function trapRelevance(c, st) {
     const t = c.textEn || '';
     const me = st.players[S.me], op = st.players[opp()];
     const opMons = op.monsters.filter(Boolean);
+    if (burnDeck(st)) { const b = burnInfo(c); if (b.reflect || b.swap || (b.stall && !b.any)) return [3, 'armada pro ataque dele.']; if (b.any || b.draw) return [3, 'armada pra corrente: use no turno dele, respondendo a uma jogada dele.']; }
     if (/negate the (summon|activation)|negate the summon or activation/i.test(t)) return [5, 'nega a jogada grande dele (invocação forte ou Tempestade).'];
     if (/when (your opponent|a monster|an opponent'?s monster).{0,40}(normal|special|flip)?.{0,20}summon/i.test(t)) return [4, 'pega o próximo monstro que ele invocar.'];
     if (/declares an attack/i.test(t)) return opMons.length ? [4, 'pega o ataque dele no próximo turno.'] : [3, 'pega o primeiro ataque dele.'];
@@ -1154,6 +1317,11 @@
       }
       if (s.kind === 'especial' && s.code) {
         const c = card(s.code);
+        if (s.proj && s.proj.gift) {
+          for (const sq of s.proj.gift) { const idx = opP.monsters.findIndex((x) => x && x.seq === sq); if (idx >= 0) opP.monsters[idx] = null; }
+          const gm = addMon(opP, c.code, c.atk, c.def, c.level); gm.seq = opP.monsters.indexOf(gm);
+          continue;
+        }
         if (s.proj && s.proj.removeMine) {
           for (const sq of s.proj.removeMine) { const idx = meP.monsters.findIndex((x) => x && x.seq === sq); if (idx >= 0) meP.monsters[idx] = null; }
           for (const sq of s.proj.removeOpp || []) { const idx = opP.monsters.findIndex((x) => x && x.seq === sq); if (idx >= 0) opP.monsters[idx] = null; }
@@ -1635,7 +1803,7 @@
     const toSet = new Set((p.spell_sets || []).map((x) => x.code).filter((c) => isTrap(card(c)))).size;
     const hasSingleST = (p.activates || []).concat(p.spell_sets || []).some((x) => /spell\/trap (card )?on the field; destroy|destroy 1 spell/i.test(card(x.code).textEn));
     const attacking = !!p.to_bp && (myMons.some((m) => m.atkPos && m.faceup) || !!chosen);
-    const actx = { chosenCode: chosen && chosen.c.code, toSet, hasSingleST, attacking };
+    const actx = { chosenCode: chosen && chosen.c.code, toSet, hasSingleST, attacking, activates: p.activates };
     const acts = (p.activates || []).map((a) => ({ a, c: card(a.code) })).filter((x) => !pumpInfo(x.c))
       .map((x) => {
         // banish por ativação (meta estruturada); actx.banishCode continua global como antes
@@ -1674,6 +1842,21 @@
       if (s.location === LOC.EXTRA && !(Number((S.byCode.get(c.code) || {}).type) & TYPE.SYNCHRO)) { const fa = contactFusionAdvice(c, st); if (fa) out.push(fa); continue; }
       if (s.location === LOC.EXTRA) { const plan = synchroPlan(st, c.code); sync.push({ c, plan, ...synchroScore(c, st, plan) }); continue; }
       if (![LOC.HAND, LOC.GRAVE].includes(s.location)) continue;
+      const gift = (c.textEn || '').match(/special summoned .{0,40}(?:to|on) your opponent'?s (?:side of the )?field by tributing (\d|two) monsters? (?:they|your opponent) controls?/i);
+      if (gift) {
+        const need = +gift[1] || 2;
+        const opM = op.monsters.filter(Boolean).sort((a, b) => monValue(b) - monValue(a)).slice(0, need);
+        const burnT = +(((c.textEn || '').match(/take (\d+) damage/i)) || [])[1] || 0;
+        const stops = [...(me.hand || []).map((h) => card(h.code)), ...me.spells.filter((x) => x && x.code).map((x) => card(x.code))].some((x) => burnInfo(x).stall || burnInfo(x).reflect || burnInfo(x).swap || (isMonster(x) && /end the battle phase/i.test(x.textEn || '')));
+        const gain = opM.reduce((sum, m) => sum + monValue(m), 0);
+        const good = opM.length >= need && (gain >= 2500 || (burnT && burnDeck(st))) && (stops || me.lp > c.atk * 2);
+        const names = opM.map((m) => (m.known ? esc(card(m.code).name) : 'monstro virado')).join(' + ');
+        out.push(step(good ? 'especial' : 'info', c.code, good
+          ? `<b>${esc(c.name)}</b>: vai pro campo dele tributando <b>${names}</b>.${burnT ? ` Ele toma ${burnT} por turno enquanto ela ficar lá.` : ''} Ela ataca você com ${c.atk}${stops ? ': segure com o que você tem armado.' : '.'}`
+          : `<b>${esc(c.name)}</b>: segure. ${opM.length < need ? `Ele precisa ter ${need} monstros.` : `Tirar ${names} não compensa dar um ${c.atk} pra ele${stops ? '' : ' sem nada pra parar o ataque'}.`}`,
+          good ? { use: [use(c.code, 'especial', 'hand')], noAtk: true, proj: { gift: opM.map((m) => m.seq), atk: c.atk } } : {}));
+        continue;
+      }
       const dm = (c.textEn || '').match(/discard (?:monsters? with a total level of|(\d+) monsters?)? ?(\d+)? ?(?:or more)?/i);
       let cost = '';
       const costUse = s.location === LOC.HAND ? [use(c.code, 'especial', 'hand')] : [];
@@ -1873,7 +2056,7 @@
     {
       const mySetNow = me.spells.filter((x) => x && !x.faceup).length;
       const stormSeen = [...op.grave, ...op.removed, ...S.oppSeen.keys()].some((c) => /destroy all spell(s)? (and|&) trap|destroy all spell\/trap|return all spell/i.test(card(c).textEn));
-      const maxTotal = stormSeen ? 4 : 3;
+      const maxTotal = burnDeck(st) ? 5 : stormSeen ? 4 : 3;
       let room = Math.max(0, maxTotal - mySetNow);
       const uniq = [...new Map((p.spell_sets || []).map((x) => [x.code, card(x.code)])).values()]
         .filter((c) => isTrap(c) || (Number(c.type) & TYPE.QUICK))
@@ -1936,7 +2119,11 @@
     }
     const evRemovesMine = ev && ev.kind === 'activate' && ev.player === opp() && /destroy all spell|destroy all cards|spell\/trap .{0,30}destroy|destroy .{0,20}spell\/trap|target .{0,40}(card|spell).{0,40}destroy/i.test(ev.card.textEn || '');
     const mySetN = st.players[S.me].spells.filter((x) => x && !x.faceup).length;
+    const massRm = evRemovesMine && /destroy all|destroy (?:as many|every)/i.test(ev.card.textEn || '');
+    const bp = burnDeck(st) ? chainBurnAdvice(p.selects || p.chains || [], st, massRm, evRemovesMine && !massRm) : null;
+    if (bp) out.push(...bp.steps);
     for (const c of sel) {
+      if (bp && bp.handled.has(c.code)) continue;
       const raw = (p.selects || p.chains || []).find((x) => x.code === c.code) || {};
       const onMyBack = raw.location === LOC.SZONE;
       const negates = /negate the (summon|activation)|negate the summon or activation/i.test(c.textEn);

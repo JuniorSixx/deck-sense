@@ -1,0 +1,35 @@
+
+### elo 1 (Tufão dele): compra primeiro
+ativar | Jar of Greed: compra e deixa a corrente maior. Depois, na mesma corrente: Reckless Greed → Just Desserts → Chain Strike (Chain Strike no elo 5: 2000).
+aviso | Se a Mystical Space Typhoon dele mira numa carta de queima sua, ative essa nesta corrente: senão ela é destruída sem fazer nada.
+
+### Tempestade dele: usa tudo agora
+ativar | Just Desserts: ative já. A Heavy Storm dele destruiria suas cartas baixadas, então use tudo nesta corrente: Just Desserts → Jar of Greed → Reckless Greed → Chain Strike (Chain Strike por último: 2000).
+
+### elo 4: Ataque de Corrente
+ativar | Chain Strike: entra no elo 4: 1600 de dano.
+aviso | Se a Mystical Space Typhoon dele mira numa carta de queima sua, ative essa nesta corrente: senão ela é destruída sem fazer nada.
+
+### queima letal
+letal | Queima letal: Just Desserts → Jar of Greed → Chain Strike na mesma corrente (Chain Strike por último, no elo 4: 1600). Soma 2600 e ele tem 2000 LP.
+ativar | Just Desserts: ative agora e siga a corrente na ordem acima.
+
+### ataque direto: Cilindro
+ativar | Magic Cylinder: nega o ataque e devolve 2400 nele.
+info | Guarde: Dimension Wall pro ataque dele; Waboku pro ataque dele.
+
+### seu turno sem resposta: guardar
+info | Guarde: Chain Strike no fim de uma corrente longa (agora, no elo 1, tiraria 400); Jar of Greed pra alongar a corrente quando ele ativar algo ou no fim do turno dele; Just Desserts agora tiraria só 500. Responda quando ele ativar algo, atacar ou no fim do turno dele: corrente maior tira mais.
+
+### Main: baixar tudo e Lava Golem
+especial | Lava Golem: vai pro campo dele tributando Red Dragon Archfiend + Blackwing - Shura the Blue Flame. Ele toma 1000 por turno enquanto ela ficar lá. Ela ataca você com 3000: segure com o que você tem armado.
+baixar | Just Desserts: armada pra corrente: use no turno dele, respondendo a uma jogada dele.
+baixar | Secret Barrel: armada pra corrente: use no turno dele, respondendo a uma jogada dele.
+baixar | Chain Strike: armada pra corrente: use no turno dele, respondendo a uma jogada dele.
+baixar | Reckless Greed: armada pra corrente: use no turno dele, respondendo a uma jogada dele.
+info | Waboku: Guarde pro ataque dele.
+
+### Main: queima letal armada
+ativar | Just Desserts: Queima letal agora: Just Desserts → Jar of Greed → Chain Strike (soma 2200, ele tem 1800). Comece por esta.
+info | Chain Strike: Entra na mesma corrente da queima letal.
+info | Jar of Greed: Entra na mesma corrente da queima letal.
