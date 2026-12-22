@@ -126,6 +126,7 @@
     };
     wrap('createDuel', (a, res) => {
       finishRec('interrompido');
+      S.manualMe = false; // lado manual vale só pro duelo em que foi escolhido
       resetDuel();
       S.duel = res;
       startRec();
@@ -142,14 +143,24 @@
     });
     wrap('duelSetResponse', (a) => {
       const p = S.pending;
-      // Quem respondeu depois de um clique/tecla seu é você. A CPU e o oponente online respondem sem input local.
-      if (p && !S.manualMe && (S.me == null || S.meGuessed) && (p.type === MSG.SEL_IDLE || p.type === MSG.SEL_BATTLE) && lastInput > p.t) {
-        S.me = p.player;
-        S.meGuessed = false;
+      // Quem é você: soma provas. Resposta dentro do seu clique = forte; clique logo antes = fraca;
+      // resposta sem nenhum clique seu desde a pergunta = é o oponente/CPU (forte).
+      // Clicar numa carta dele pra ler NÃO decide sozinho: precisa somar 2 antes de mostrar qualquer coisa da mão.
+      if (p && !S.manualMe && (p.type === MSG.SEL_IDLE || p.type === MSG.SEL_BATTLE)) {
+        const since = lastInput > p.t;
+        const w = inputTask ? 2 : since && performance.now() - lastInput < 1500 ? 1 : !since ? -2 : 0;
+        voteMe(p.player, w);
       }
-      if (p && S.me != null && p.player === S.me) recDecision(p, a[1]);
+      if (p && trusted() && p.player === S.me) recDecision(p, a[1]);
       try {
         const r = a[1];
+        // custo é escolhido ANTES da mensagem de corrente: marca já a carta que você ativou
+        if (p && trusted() && p.player === S.me && r) {
+          const pm = p.msg || p;
+          if (p.type === MSG.SEL_IDLE && r.action === 5) { const x = (pm.activates || [])[r.index]; if (x) S.myAct = x.code; }
+          if (p.type === MSG.SEL_BATTLE && r.action === 0) { const x = (pm.activates || pm.chains || [])[r.index]; if (x) S.myAct = x.code; }
+          if (p.type === MSG.SEL_CHAIN && r.index != null && r.index >= 0) { const x = (pm.selects || pm.chains || [])[r.index]; if (x) S.myAct = x.code; }
+        }
         if (p && p.player === S.me && p.type === MSG.SEL_IDLE) {
           const pm = p.msg || p;
           const sp = r && r.action === 1 ? (pm.special_summons || [])[r.index] : null;
@@ -166,12 +177,29 @@
     });
   }
   let lastInput = 0;
+  let inputTask = false; // true enquanto o jogo processa um clique/tecla seu (mesma tarefa do evento)
   let orderHint = null;
-  for (const ev of ['pointerdown', 'keydown']) {
+  for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown']) {
     addEventListener(ev, (e) => {
       if (e.composedPath && e.composedPath().includes(ui.host)) return; // cliques no painel não contam
       lastInput = performance.now();
+      inputTask = true;
+      setTimeout(() => { inputTask = false; }, 0);
     }, true);
+  }
+  // lado confirmado (ou escolhido por você) = só aí a extensão lê mão/deck e mostra sugestões
+  const trusted = () => S.me != null && (S.manualMe || S.meConfirmed);
+  function voteMe(player, w) {
+    if (!w) return;
+    S.meZ += player === 0 ? w : -w;
+    const want = S.meZ >= 2 ? 0 : S.meZ <= -2 ? 1 : null;
+    if (want == null) return;
+    if (S.meConfirmed && want === S.me) return;
+    if (S.meConfirmed && Math.abs(S.meZ) < 4) return; // pra trocar depois de confirmado precisa de muita prova
+    if (S.meConfirmed && S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; } // registros do lado errado vão fora
+    S.me = want; S.meConfirmed = true; S.meGuessed = false; S.meZ = want === 0 ? 2 : -2;
+    S.lastAdviceFor = null;
+    S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null;
   }
   addEventListener('click', (e) => {
     const b = e.target && e.target.closest && e.target.closest('button');
@@ -181,7 +209,7 @@
   }, true);
 
   function resetDuel() {
-    Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
+    Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meZ: 0, pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
       turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], synchro: null, equips: [], state: null, over: null });
   }
 
@@ -292,7 +320,7 @@
     if (SELECTS.has(t)) {
       S.pending = { type: t, player: m.player, t: performance.now(), msg: m };
       const emptyChain = t === MSG.SEL_CHAIN && !(m.selects || m.chains || []).length;
-      if (S.me != null && m.player === S.me && !emptyChain) S.prompt = m;
+      if (trusted() && m.player === S.me && !emptyChain) S.prompt = m;
       return;
     }
     switch (t) {
@@ -367,7 +395,7 @@
     const me = S.me;
     const players = [0, 1].map((p) => {
       const fp = f.players[p];
-      const mine = me != null && p === me;
+      const mine = trusted() && p === me;
       const pub = (x) => x && (x.isPublic || mine);
       const mon = q(p, LOC.MZONE).map((x, i) => x && {
         seq: i, pos: x.position, faceup: (x.position & (POS.FU_ATK | POS.FU_DEF)) !== 0,
@@ -518,6 +546,20 @@
       return [`Compre primeiro: mais cartas, mais opções.${extra}`, 3];
     }
     if (isSpell(c) && /is normal summoned/i.test(c.textEn) && /add .* from your deck to your hand/i.test(c.textEn) && !me.spells.some((x) => x && x.faceup && x.code === c.code)) return ['Ative <b>antes</b> da Normal Summon: quando você invocar, ela busca um monstro no deck.', 2.2];
+    // carta que busca no deck = vantagem de graça: usa cedo, na Main 1, antes de decidir o resto do turno
+    {
+      const t = c.textEn || '';
+      const search = /(add|banish) (1|one|up to \d) .{0,100}from your deck/i.test(t) && /to your hand/i.test(t);
+      if (isSpell(c) && search && !(Number(c.type) & TYPE.FIELD) && !/is (normal )?summoned/i.test(t)) {
+        const late = /second standby phase|next standby phase/i.test(t);
+        return [`Busca no deck: ${late ? 'a carta chega na mão daqui a 2 turnos, então ative <b>já</b> e pegue o que você vai querer depois (remoção ou monstro forte)' : 'carta a mais de graça. Ative <b>antes</b> de invocar, pra jogar já sabendo o que veio'}.`, late ? 2.3 : 2.4];
+      }
+      if (isSpell(c) && /send 1 .{0,40}monster from your deck to the (gy|graveyard)/i.test(t)) {
+        const deckC = (me.deck || []).map(card).filter(isMonster);
+        const good = deckC.find((x) => graveEffect(x) || /place 1 card from your hand on (the )?top of your deck/i.test(x.textEn || '') || reviveNames0(st).has(x.nameEn));
+        return good ? [`Mande <b>${esc(good.name)}</b> do deck pro cemitério: lá ele tem uso.`, 2.1] : ['Nada no deck que ganhe estando no cemitério agora.', 0];
+      }
+    }
     const vm = (c.textEn || '').match(/banish both this card and that target, and if you do, special summon 1 "([^"]+)" synchro monster from your extra deck whose level equals/i);
     if (vm) {
       const arche = vm[1];
@@ -594,6 +636,9 @@
     if (!/(destroy|banish|return .{0,40}to the (owner'?s? )?hand|take control)/i.test(t)) return null;
     if (/destroy all|this card|your opponent's monster declares an attack|when (a|your) monster/i.test(t) && !/target/i.test(t)) return null; // em massa / gatilho de ataque já têm regra
     if (!/target|select|return up to|that many/i.test(t)) return null;
+    // remoção que só dispara quando ESTA carta é destruída/alvejada (Fortaleza Autômata) não é ativável na hora
+    const remSent = t.split(/(?<=\.)\s+/).filter((s) => /(destroy|banish|return .{0,40}hand|take control)/i.test(s) && /target/i.test(s));
+    if (remSent.length && remSent.every((s) => /^(if|when) this (face-up )?card (is destroyed|is sent|is targeted|leaves)|^when a card or effect .{0,40}targets this/i.test(s.trim()))) return null;
     const eff = t.split(/;|, then /i).slice(-1)[0] || t;
     const kind = /take control/i.test(eff) ? 'control' : /return .{0,40}hand/i.test(eff) ? 'bounce' : /banish/i.test(eff) ? 'banish' : 'destroy';
     const n = /that many|any number/i.test(t) ? 'n' : +((t.match(/target (?:up to )?(\d+|one|two)/i) || [0, 1])[1].replace('one', 1).replace('two', 2)) || 1;
@@ -1004,6 +1049,7 @@
     }
     // 3) invocações especiais: da mão/cemitério e Sincro com plano
     const sync = [];
+    const spent = []; // cartas da mão que viram custo de alguma especial
     for (const s of p.special_summons || []) {
       const c = card(s.code);
       if (s.location === LOC.EXTRA && !(Number((S.byCode.get(c.code) || {}).type) & TYPE.SYNCHRO)) { const fa = contactFusionAdvice(c, st); if (fa) out.push(fa); continue; }
@@ -1016,6 +1062,7 @@
         const keepNS = hand.filter((h) => dumpAttr(h.c)).map((h) => h.code);
         const d = cheapDiscard(st, lvNeed, 0, [s.location === LOC.HAND ? c.code : 0, ...keepNS]) || cheapDiscard(st, lvNeed, 0, s.location === LOC.HAND ? c.code : 0);
         cost = d ? ` Custo: descarte <b>${d.set.map((x) => esc(x.c.name)).join(' + ')}</b> (somam nível ${d.set.reduce((a, x) => a + x.lv, 0)}).` : ' Custo: descartar monstros que somem nível ' + lvNeed + '.';
+        if (d) spent.push(...d.set.map((x) => x.c.code));
       }
       const opSetN = op.spells.filter((x) => x && !x.faceup).length;
       const alone = lvNeed && !myMons.length && opSetN >= 2 && !sums.some((x) => dumpAttr(x.c));
@@ -1028,8 +1075,44 @@
       }
       out.push(step(alone ? 'info' : rmTxt ? 'ativar' : 'especial', c.code, alone ? `<b>${esc(c.name)}</b> sozinha contra ${opSetN} cartas baixadas é o primeiro alvo de Buraco Sem Fundo e Prisão. Só invoque se for fazer mais coisa no turno.${cost}` : `<b>${esc(c.name)}</b>: entra sem gastar sua Normal Summon.${cost}${rmTxt}`));
     }
+    // o que vai pro cemitério como custo não pode ser a Normal Summon
+    for (let i = sums.length - 1; i >= 0; i--) if (spent.filter((x) => x === sums[i].c.code).length >= hand.filter((h) => h.code === sums[i].c.code).length) sums.splice(i, 1);
+    if (chosen && !sums.some((x) => x.c.code === chosen.c.code)) {
+      chosen = null;
+      const x = fieldBeater && sums.filter((y) => !y.trib.length).sort((a, b) => b.atk - a.atk)[0];
+      if (x) chosen = { ...x, boost: `seu <b>${esc(card(fieldBeater.code).name)}</b> (${fieldBeater.atk}) já passa ele; este entra pra atacar também` };
+    }
+    // 3c) olhar 1 jogada à frente: Normal Summon que manda do deck pro cemitério um Regulador que volta sozinho → Sincro
+    let line = null;
+    {
+      const ATTRV = { EARTH: 1, WATER: 2, FIRE: 4, WIND: 8, LIGHT: 16, DARK: 32 };
+      const extra = [...new Set(me.extra || [])].map((e) => ({ e, c: card(e), lv: Number((S.byCode.get(e) || {}).level) & 0xff }))
+        .filter((x) => Number(x.c.type) & TYPE.SYNCHRO);
+      const selfRevive = (y) => /place 1 card from your hand on (the )?top of your deck/i.test(y.textEn || '') || /you can special summon this card from your (gy|graveyard)/i.test(y.textEn || '');
+      const handLeft = hand.length - 1;
+      for (const x of sums.filter((y) => !y.trib.length)) {
+        const m = (x.c.textEn || '').match(/send 1 (earth|water|fire|wind|light|dark)? ?(?:[\w-]+ )?monster from your deck to the (?:gy|graveyard)/i);
+        if (!m || !extra.length) continue;
+        const want = m[1] ? ATTRV[m[1].toUpperCase()] : 0;
+        const ys = [...new Map((me.deck || []).map((d) => [d, card(d)])).values()]
+          .filter((y) => isMonster(y) && (!want || Number((S.byCode.get(y.code) || {}).attribute) === want) && selfRevive(y) && (isTuner(y.code) || isTuner(x.c.code)) && !(isTuner(y.code) && isTuner(x.c.code)));
+        for (const y of ys) {
+          if (/place 1 card from your hand/i.test(y.textEn) && handLeft < 1) continue;
+          const lv = (x.lv || 0) + (y.level || 0);
+          const z = extra.filter((e) => e.lv === lv).sort((a, b) => (b.c.atk || 0) - (a.c.atk || 0))[0];
+          if (!z) continue;
+          const rm = removalAdvice(z.c, st);
+          const worth = !oppBest || (z.c.atk || 0) > oppBest.atk || (rm && rm[1] > 0);
+          if (worth && (!line || (z.c.atk || 0) > (line.z.c.atk || 0))) line = { x, y, z, rm };
+        }
+      }
+      if (line && chosen && (chosen.atk || 0) >= (line.z.c.atk || 0) && !line.rm) line = null;
+    }
     // 4) Normal Summon
-    if (sums.length) {
+    if (line) {
+      const { x, y, z, rm } = line;
+      out.push(step('invocar', x.c.code, `Combo: invoque <b>${esc(x.c.name)}</b> e use o efeito pra mandar <b>${esc(y.name)}</b> do deck pro cemitério. Ative ${esc(y.name)} no cemitério${/place 1 card from your hand/i.test(y.textEn) ? ' (devolve 1 carta da mão pro topo do deck)' : ''} e faça Sincro de <b>${esc(z.c.name)}</b> (${z.c.atk}) com os dois.${rm && rm[1] > 0 ? ` Depois o efeito dele: ${rm[0]}` : oppBest ? ` Ele passa ${esc(card(oppBest.code).name)} (${oppBest.atk}).` : ''}`));
+    } else if (sums.length) {
       if (chosen && !oppBest && (chosen.atk || 0) < 1000 && ((chosen.h && chosen.h.def) || chosen.c.def || 0) > (chosen.atk || 0) && !(reviveTarget(chosen.c) && me.grave.some((g) => card(g).nameEn === reviveTarget(chosen.c))) && (p.monster_sets || []).some((x) => x.code === chosen.c.code)) {
         chosen.setInstead = true;
         out.push(step('baixar', chosen.c.code, `Baixe <b>${esc(chosen.c.name)}</b> em defesa (DEF ${(chosen.h && chosen.h.def) || chosen.c.def}): com ${chosen.atk} de ATK ele só serve de escudo${reviveTarget(chosen.c) ? `; o efeito dele só vale com o ${esc(reviveTarget(chosen.c))} no cemitério` : ''}.`));
@@ -1045,7 +1128,7 @@
       }
       const skipped = sums.filter((x) => x.trib.length && x.net < 500 && (!oppBest || x.atk > oppBest.atk));
       for (const x of skipped.slice(0, 1)) out.push(step('info', x.c.code, `<b>${esc(x.c.name)}</b> pediria tributar ${x.trib.map((m) => esc(card(m.code).name)).join(' + ')}. Não vale a troca.`));
-    } else if ((p.monster_sets || []).length && !myMons.length) {
+    } else if ((p.monster_sets || []).some((x) => !spent.includes(x.code)) && !myMons.length && !handSp.length) {
       out.push(step('baixar', 0, 'Seu campo está vazio: baixe um monstro em defesa pra não tomar ataque direto.'));
     }
     // 3b) combo: especial que descarta + Normal que manda o "revive" do deck → traz o descartado
@@ -1107,6 +1190,7 @@
     }
     // 5) combo: monstro que entra de graça depois (Bora, Gale…)
     const extraIn = [];
+    if (line) extraIn.push({ code: line.z.e, atk: line.z.c.atk || 0 });
     const fieldArche = (arche, except) => myMons.some((m) => m.faceup && inArche(m.code, arche) && card(m.code).nameEn !== except);
     for (const h of hand) {
       const f = freeSummonAfter(h.c);
@@ -1198,6 +1282,30 @@
         if (ev.kind === 'summon' && ev.card && (ev.atk > Math.max(0, ...st.players[S.me].monsters.filter((m) => m && m.faceup).map((m) => m.atk || 0)) || (Number(ev.card.type) & TYPE.SYNCHRO) || threatInfo(ev.card.code).noBattle)) bigWhy = `${esc(ev.card.name)}${ev.atk >= 0 ? ` (${ev.atk})` : ''} é mais forte que seus monstros`;
         if (bigWhy && (!half || lp - half >= 1500)) { out.push(step('ativar', c.code, `<b>${esc(c.name)}</b>: negue, ${bigWhy}.${half ? ` Custa ${half} de LP.` : ''}`)); continue; }
         out.push(step('info', c.code, `<b>${esc(c.name)}</b>: guarde pra algo maior${half ? ` (custa metade do seu LP, ${half})` : ''}.`));
+        continue;
+      }
+      if (evRemovesMine && onMyBack && !negates && /destroy all monsters on the field/i.test(c.textEn)) {
+        // vai morrer de qualquer jeito: a carta sai de graça, então só conta o que ela leva de cada lado
+        const oK = st.players[opp()].monsters.filter(Boolean).length, mK = st.players[S.me].monsters.filter(Boolean).length;
+        const targetsMine = /destroy (2|two) cards|target 2/i.test(ev.card.textEn || '') ? 1 : 0;
+        const ok = oK > 0 && oK >= mK - targetsMine;
+        out.push(step(ok ? 'ativar' : 'info', c.code, ok ? `<b>${esc(c.name)}</b>: ela vai ser destruída mesmo; ative em resposta e leve ${oK} monstro(s) dele (perde ${mK} seu(s)${targetsMine && mK ? ', mas um deles ele já ia destruir' : ''}).` : `<b>${esc(c.name)}</b>: perderia ${mK} monstro(s) seu(s) pra levar ${oK} dele. Deixe ir.`));
+        continue;
+      }
+      // negar ataque (Necro Gardna, Espantalho…): uma vez só, guarde pro ataque que dói
+      if (/negate (the |that |the next |an? )?attack|end the battle phase/i.test(c.textEn) && !/destroy/i.test(c.textEn)) {
+        if (!(ev && ev.kind === 'attack' && ev.player === opp())) { out.push(step('info', c.code, `<b>${esc(c.name)}</b>: guarde pro ataque dele.`)); continue; }
+        const opS = st.players[opp()], meS = st.players[S.me];
+        const am = ev.attacker ? opS.monsters[ev.attacker.sequence] : null;
+        const atk = am && am.known ? am.atk || 0 : 0;
+        const tg = ev.target && ev.target.controller === S.me ? meS.monsters[ev.target.sequence] : null;
+        const loses = tg ? (tg.atkPos ? atk > (tg.atk || 0) : atk > (tg.def || 0)) : false;
+        const dmg = !tg ? atk : tg.atkPos && loses ? atk - (tg.atk || 0) : 0;
+        const bigger = opS.monsters.filter((m) => m && m.known && m.faceup && m.atkPos && m !== am && (m.atk || 0) > atk);
+        const lethal = dmg >= meS.lp;
+        const use = lethal || (!bigger.length && (dmg >= 1000 || (loses && monValue(tg) >= 1500)));
+        const what = tg ? `${loses ? `ele destruiria seu ${esc(card(tg.code).name)}` : 'seu monstro aguenta'}${dmg ? ` e você tomaria ${dmg}` : ''}` : `ataque direto de ${atk}`;
+        out.push(step(use ? 'ativar' : 'info', c.code, use ? `<b>${esc(c.name)}</b>: negue agora, ${what}${lethal ? ' (seria letal)' : ''}.` : `<b>${esc(c.name)}</b>: ${what}. ${bigger.length ? `Guarde pro ataque de ${esc(card(bigger[0].code).name)} (${bigger[0].atk}).` : 'Pouco dano, guarde.'}`));
         continue;
       }
       if (evRemovesMine && onMyBack && !negates) {
@@ -1292,7 +1400,7 @@
     return S.over != null ? base : [...oppActSteps(), ...base];
   }
   function suggestionsCore(st) {
-    if (S.me == null) return [step('info', 0, 'Faça sua primeira jogada que eu descubro qual lado é o seu, ou escolha abaixo.')];
+    if (!trusted()) return [step('info', 0, 'Descobrindo qual lado é o seu (faça sua jogada ou escolha abaixo). Até lá não mostro nada da mão.')];
     if (S.over != null) return [step(S.over === S.me ? 'letal' : 'info', 0, S.over === S.me ? 'Você venceu!' : 'Fim de jogo.')];
     const p = S.prompt;
     if (!p) return [step('info', 0, S.turnPlayer === S.me ? 'Esperando o jogo…' : 'Turno do oponente. Eu aviso quando você puder responder.')];
@@ -1607,9 +1715,9 @@
       if (tab === 'jog') {
         if (!S.duel || !st) html += '<div class="empty">Entre num duelo que eu começo a ajudar.</div>';
         else html += stepsHtml(suggestions(st));
-        if (S.duel) html += `<div class="side">Seu lado: <span class="seg"><button data-me="0" class="${S.me === 0 ? 'on' : ''}">Jogador 1</button><button data-me="1" class="${S.me === 1 ? 'on' : ''}">Jogador 2</button></span>${S.manualMe ? '<span>(manual)</span>' : S.meGuessed ? '<span>(palpite)</span>' : ''}</div>`;
+        if (S.duel) html += `<div class="side">Seu lado: <span class="seg"><button data-me="0" class="${S.me === 0 ? 'on' : ''}">Jogador 1</button><button data-me="1" class="${S.me === 1 ? 'on' : ''}">Jogador 2</button></span>${S.manualMe ? '<span>(manual)</span>' : !S.meConfirmed ? '<span>(descobrindo…)</span>' : ''}</div>`;
       } else if (tab === 'car') {
-        if (!st || S.me == null) html += '<div class="empty">Disponível durante o duelo.</div>';
+        if (!st || !trusted()) html += '<div class="empty">Disponível durante o duelo (depois que eu souber seu lado).</div>';
         else {
           const me = st.players[S.me], op = st.players[opp()];
           html += '<h4>Sua mão</h4>' + ((me.hand || []).map((x) => cardRow(x.code)).join('') || '<div class="empty">vazia</div>');
