@@ -1,0 +1,40 @@
+
+### A Sarcofago na mao, ele com Vayu 800
+ativar | Gold Sarcophagus: Busca no deck: a carta chega na mão daqui a 2 turnos, então ative já e pegue o que você vai querer depois (remoção ou monstro forte).
+guardar | Machina Fortress: o efeito é usado da mão, guarde pra hora certa.
+
+### B Cavaleiro com Espalha-praga no deck, ele com Shura+Vayu
+ativar | Gold Sarcophagus: Busca no deck: a carta chega na mão daqui a 2 turnos, então ative já e pegue o que você vai querer depois (remoção ou monstro forte).
+invocar | Combo: invoque Armageddon Knight e use o efeito pra mandar Plaguespreader Zombie do deck pro cemitério. Ative Plaguespreader Zombie no cemitério (devolve 1 carta da mão pro topo do deck) e faça Sincro de Brionac, Dragon of the Ice Barrier (2300) com os dois. Depois o efeito dele: Devolve pra mão Blackwing - Shura the Blue Flame e Blackwing - Vayu the Emblem of Honor. Custo: descarte as cartas que você menos vai usar. (dá pra 1 carta: você fica com 1 na mão)
+guardar | Machina Fortress: o efeito é usado da mão, guarde pra hora certa.
+depois | Depois vá pra Batalha:
+atacar | Brionac, Dragon of the Ice Barrier (2300) ataca Blackwing - Shura the Blue Flame (ATK 1800) · 500 de dano.
+info | Não sobra atacante pra Blackwing - Vayu the Emblem of Honor (ATK 800) neste turno.
+
+### C1 Vayu 800 ataca direto (Shura ainda vem)
+info | Necro Gardna: ataque direto de 800. Guarde pro ataque de Blackwing - Shura the Blue Flame (1800).
+
+### C2 Shura 1800 ataca direto
+ativar | Necro Gardna: negue agora, ataque direto de 1800.
+
+### C3 fora de ataque
+info | Necro Gardna: guarde pro ataque dele.
+
+### D Icaro do oponente, Torrencial baixada
+ativar | Torrential Tribute: ela vai ser destruída mesmo; ative em resposta e leve 1 monstro(s) dele (perde 2 seu(s), mas um deles ele já ia destruir).
+
+### D2 tres monstros meus contra 1 dele
+info | Torrential Tribute: perderia 3 monstro(s) seu(s) pra levar 1 dele. Deixe ir.
+
+### E Fortaleza contra Brionac
+especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descarte Machina Gearframe + Dark Armed Dragon (somam nível 11).
+depois | Depois vá pra Batalha:
+atacar | Machina Fortress (2500) ataca Brionac, Dragon of the Ice Barrier (ATK 2300) · 200 de dano.
+
+### F apos 1 voto fraco errado: trusted= false me= null
+F apos oponente responder sem clique: trusted= false me= null z= -1
+F apos mais uma: trusted= true me= 1 z= -2
+F apos sua resposta: me= 1 z= -4
+
+### F sem lado confirmado
+info | Descobrindo qual lado é o seu (faça sua jogada ou escolha abaixo). Até lá não mostro nada da mão.

@@ -70,4 +70,4 @@ Precisa do Node 18 ou mais novo. Na pasta do projeto:
 sh tests/rodar.sh
 ```
 
-Os cenários ficam em `tests/cenarios/`: turnos reais dos duelos e os casos da revisão do Cursor. O cenário `geral` é comparado com `geral.esperado.txt`. Se uma mudança alterar alguma sugestão, aparece a diferença.
+Os cenários ficam em `tests/cenarios/`: turnos reais dos duelos e os casos das revisões do Cursor. Cada um é comparado com o seu `.esperado.txt`. Se uma mudança alterar alguma sugestão, aparece a diferença. Se a mudança estiver certa, rode `sh tests/rodar.sh --atualizar`.

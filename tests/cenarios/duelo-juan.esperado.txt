@@ -1,0 +1,18 @@
+
+### T4 antes da Normal: Espalha-praga no cemiterio
+invocar | Combo: invoque Armageddon Knight, ative Plaguespreader Zombie que já está no cemitério (devolve 1 carta da mão pro topo do deck) e faça Sincro de Brionac, Dragon of the Ice Barrier (2300) com os dois. Ele passa Nova Summoner (1400).
+depois | Depois vá pra Batalha:
+atacar | Brionac, Dragon of the Ice Barrier (2300) ataca Nova Summoner (ATK 1400) · 900 de dano.
+info | Não sobra atacante pra Card Trooper (ATK 400) neste turno.
+
+### T4 depois de invocar o Cavaleiro
+ativar | Plaguespreader Zombie: Traz o Plaguespreader Zombie do cemitério devolvendo pro topo do deck Jinzo e faça Sincro de Brionac, Dragon of the Ice Barrier (2300) na hora.
+depois | Depois vá pra Batalha:
+aviso | Nenhum monstro seu passa Nova Summoner (ATK 1400). Não ataque ele.
+atacar | Armageddon Knight (1400) ataca Card Trooper (ATK 400) · 1000 de dano.
+
+### sim/nao do Cavaleiro
+ativar | Sim: ative Armageddon Knight e mande Necro Gardna do deck pro cemitério, lá ele tem uso.
+
+### Fusao Futura: escolher material pro cemiterio
+material | Pegue Machina Fortress: no cemitério ele pode voltar pro campo pelo próprio efeito.

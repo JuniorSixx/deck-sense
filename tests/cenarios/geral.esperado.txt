@@ -134,7 +134,6 @@ atacar | Blackwing - Kalut the Moon Shadow ataca direto (1400).
 aviso | Trava dele (Jinzo): suas armadilhas não ativam. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
 guardar | Bottomless Trap Hole: segure. Com Jinzo em campo, armadilha não ativa.
 baixar | Mystical Space Typhoon: deixe armada antes de passar.
-guardar | Blackwing - Kalut the Moon Shadow: o efeito é usado da mão, guarde pra hora certa.
 depois | Depois vá pra Batalha:
 atacar | Blackwing - Shura the Blue Flame (1800) ataca Jinzo e você usa Blackwing - Kalut the Moon Shadow da mão na batalha (+1400 = 3200) · 800 de dano.
 
@@ -160,8 +159,6 @@ atacar | Chaos Sorcerer (2300) ataca primeiro o monstro virado dele, é o mais f
 depois | Se o virado sair, Ryko, Lightsworn Hunter, Chimeratech Fortress Dragon atacam direto: 2200 de dano.
 
 ### combo Regressado
-especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descarte Jinzo + Cyber Dragon (somam nível 11).
-invocar | Armageddon Knight (1400).
 letal | Combo: Machina Fortress descartando Jinzo + Cyber Dragon, depois Normal Summon de Armageddon Knight mandando Jinzo - Returner pro cemitério: ele traz o Jinzo de volta. Campo: 2500 + 2400 + 1400 = 6300, é letal (6000 LP).
 depois | Depois vá pra Batalha:
 atacar | Armageddon Knight ataca direto (1400).
