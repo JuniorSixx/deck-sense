@@ -1,0 +1,67 @@
+
+### 1a) Poison of the Old Man: ataque letal -> ganhar 1200 LP
+ativar | Poison of the Old Man: escolha ganhar 1200 de LP (você tomaria 1800 e sobrevive com 900 LP).
+
+### 1b) Poison of the Old Man (SEL_OPTION): LP baixo -> ganhar LP
+ativar | Poison of the Old Man: escolha ganhar 1200 de LP — você está com 1500 LP e precisa sobreviver.
+
+### 1c) Poison of the Old Man (SEL_OPTION): LP seguro -> causar 800 de dano
+ativar | Poison of the Old Man: escolha causar 800 de dano nele (seu LP está seguro em 6500).
+
+### 2a) Morphing Jar: baixar armadilhas antes e virar
+virar | Morphing Jar: baixe suas magias/armadilhas antes de virar (senão você descarta elas); depois vire ele (Invocação-Virar): você fica com 5 cartas novas. Não gasta sua Normal Summon.
+baixar | Just Desserts: armada pra corrente: use no turno dele, respondendo a uma jogada dele.
+baixar | Jar of Greed: armada pra corrente: use no turno dele, respondendo a uma jogada dele.
+
+### 2b) Morphing Jar: mão cheia vs 1 carta dele -> NÃO virar
+info | Morphing Jar: não vire agora. Você ainda ficaria com 4 carta(s) na mão e ele só tem 1 — virar daria 5 cartas novas pra ele.
+baixar | Baixe Marshmallon em defesa (DEF 500): não morre em batalha e causa 1000 de dano se ele atacar virado pra baixo.
+guardar | Battle Fader: guarde na mão pro ataque direto dele — entra, segura o golpe e encerra a Battle Phase inteira. Não baixe em campo.
+
+### 3a) Cyber Valley: invocar em ataque (não baixar)
+invocar | Cyber Valley: invoque em ataque (não baixe virado pra baixo). Se ele atacar, você bane, compra 1 e encerra a Battle Phase.
+
+### 3b) Cyber Valley + Battle Fader em campo: banir os dois pra comprar 2
+ativar | Cyber Valley: Use o 2º efeito banindo Cyber Valley + Battle Fader pra comprar 2 cartas.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+
+### 3c) Cyber Valley + Marshmallon em campo: NÃO banir Marshmallon
+info | Cyber Valley: Não vale banir Marshmallon agora: guarde Cyber Valley em campo pra encerrar a Battle Phase quando ele atacar.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
+
+### 3d) Cyber Valley atacado na batalha: banir, comprar 1 e encerrar Battle Phase
+ativar | Cyber Valley: ative agora — bane ele, compra 1 carta e encerra a Battle Phase inteira.
+
+### 4) Accumulated Fortune planejada antes de liberar (elo 4 + Chain Strike elo 5)
+ativar | Jar of Greed: compra e deixa a corrente maior. Depois, na mesma corrente: Reckless Greed → Accumulated Fortune → Chain Strike (Accumulated Fortune no elo 4: compra 2; Chain Strike no elo 5: 2000).
+aviso | Atenção ao alvo de Mystical Space Typhoon: se ela mirou numa carta de ataque ou numa que não entra nesta corrente, deixe destruir e guarde o que não compensa.
+
+### 5) Tufão dele com campo/mão rasos: NÃO torrar corrente
+info | Guarde: Just Desserts agora tiraria só 500 (guarde até ele ter mais monstros ou juntar com fichas); Secret Barrel agora tiraria só 600 (guarde pra quando mão + campo dele estiverem mais cheios); Chain Strike pro fim de uma corrente longa (agora, no elo 2, tiraria 800).
+aviso | Mystical Space Typhoon dele destrói só 1 carta — não precisa queimar a corrente inteira agora. Se mirou numa carta que já renda bem, ative só o alvo; se mirou em carta de ataque ou que agora tira pouco, deixe destruir e guarde o resto.
+
+### 6) Ele responde no meio: não repetir Jar of Greed pra liberar Accumulated Fortune + Chain Strike
+ativar | Just Desserts: tira 1000. Ele respondeu no meio (já está no elo 2): continue sem repetir nome. Depois, na mesma corrente: Accumulated Fortune → Chain Strike (Accumulated Fortune no elo 4: compra 2; Chain Strike no elo 5: 2000).
+info | Guarde: Jar of Greed já foi ativada nesta corrente (repetir o nome travaria cartas que exigem nomes únicos).
+aviso | Atenção ao alvo de Mystical Space Typhoon: se ela mirou numa carta de ataque ou numa que não entra nesta corrente, deixe destruir e guarde o que não compensa.
+
+### 7a) Just Desserts + Ojama Trio (ordem LIFO) e Ceasefire cuidando do Morphing Jar virado
+ativar | Just Desserts: tira 2000. Depois, na mesma corrente: Ojama Trio (Ojama Trio resolve antes e bota 3 fichas no campo dele antes do dano contar).
+aviso | Cuidado com Ceasefire: ela vira seu Morphing Jar pra cima sem ativar o efeito dele.
+info | Guarde: Ceasefire viraria seu Morphing Jar sem ativar o efeito dele.
+
+### 7b) Ceasefire + Ojama Trio sozinhos: fichas não são Effect Monster (não soma)
+info | Guarde: Ojama Trio pra combinar com dano por monstro/carta dele (ative depois do dano na mesma corrente); Ceasefire agora tiraria só 500.
+
+### 8a) Só Battle Fader na mão: NUNCA baixar/invocar em campo
+guardar | Battle Fader: guarde na mão pro ataque direto dele — entra, segura o golpe e encerra a Battle Phase inteira. Não baixe em campo.
+
+### 8b) Marshmallon vs Sangan vs Battle Fader: baixar Marshmallon e guardar Battle Fader
+baixar | Baixe Marshmallon em defesa (DEF 500): não morre em batalha e causa 1000 de dano se ele atacar virado pra baixo.
+guardar | Battle Fader: guarde na mão pro ataque direto dele — entra, segura o golpe e encerra a Battle Phase inteira. Não baixe em campo.
+
+### 9) Contra Jinzo: Lava Golem tributa Jinzo (destrava armadilhas) e bloqueia Normal Summon no turno
+especial | Lava Golem: vai pro campo dele tributando Jinzo + Blackwing - Shura the Blue Flame (destrava suas armadilhas!). Ele toma 1000 por turno enquanto ficar lá. Ele ataca você com 3000: segure com o que você tem armado. Sem Normal Summon neste turno.
+aviso | Trava dele (Jinzo): suas armadilhas não ativam. Prioridade: tirar essa carta (Tufão, Tempestade, remoção). No seu deck de queima isso trava quase tudo: tire primeiro (tributo no campo dele, remoção ou Tufão/Tempestade) e segure ataques com monstros e magias até destravar.
+guardar | Secret Barrel: segure. Com Jinzo em campo, armadilha não ativa.
