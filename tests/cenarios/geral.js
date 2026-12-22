@@ -13,7 +13,7 @@ const mon=(code,seq,o={})=>({seq,faceup:true,atkPos:true,known:true,code,atk:+C(
 const H=(arr)=>arr.map(c=>({code:c,atk:+C(c).atk,def:+C(c).def,level:+C(c).level}));
 const mk=(c,seq,loc=2)=>({code:c,controller:1,location:loc,sequence:seq});
 const show=(t)=>{console.log('\n### '+t);console.log(window.__DA_SUG(S.state).join('\n'));};
-S.me=1;S.meConfirmed=true;S.turnPlayer=1;S.duel={};S.phase=4;
+S.me=1;S.meConfirmed=true;S.turn=3;S.turnPlayer=1;S.duel={};S.phase=4;
 const opEmpty={lp:8000,monsters:[null,null,null,null,null],spells:[{faceup:false},{faceup:false},null],grave:[],removed:[]};
 // cena 1 (turno 4 do vídeo): Shura virado, mão Kalut x2, Sirocco, Black Whirlwind; ele sem monstro
 S.state={players:[opEmpty,{lp:8000,monsters:[mon(58820853,0,{faceup:false,atkPos:false}),null,null,null,null],spells:[null],grave:[],removed:[],hand:H([85215458,85215458,75498415,91351370])}]};

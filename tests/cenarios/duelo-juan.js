@@ -13,7 +13,7 @@ const mon=(code,seq,o={})=>({seq,faceup:true,atkPos:true,known:true,code,atk:+C(
 const H=(arr)=>arr.map(c=>({code:c,atk:+C(c).atk,def:+C(c).def,level:+C(c).level}));
 const mk=(c,seq,loc=2)=>({code:c,controller:1,location:loc,sequence:seq});
 const show=(t)=>{console.log('\n### '+t);console.log(window.__DA_SUG(S.state).join('\n'));};
-S.me=1;S.meConfirmed=true;S.turnPlayer=1;S.duel={};S.phase=4;
+S.me=1;S.meConfirmed=true;S.turn=3;S.turnPlayer=1;S.duel={};S.phase=4;
 const opEmpty={lp:8000,monsters:[null,null,null,null,null],spells:[{faceup:false},{faceup:false},null],grave:[],removed:[]};
 const CARD=c=>window.__DA_TEST().S.byCode.get(c);
 const ev=(code,p)=>({kind:'activate',player:p,card:{code,nameEn:C(code).name,name:C(code).name,textEn:C(code).desc,type:+C(code).type}});

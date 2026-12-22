@@ -30,7 +30,14 @@
     mainMod: null, validator: null, idToPass: null,
   };
 
-  const big = (v) => JSON.parse(JSON.stringify(v ?? null, (k, x) => (typeof x === 'bigint' ? Number(x) : x)));
+  const big = (v) => {
+    if (typeof v === 'bigint') return Number(v);
+    if (v == null || typeof v !== 'object') return v ?? null;
+    if (Array.isArray(v)) return v.map(big);
+    const o = {};
+    for (const k of Object.keys(v)) { const x = v[k]; if (typeof x !== 'function') o[k] = big(x); }
+    return o;
+  };
 
   // ---------- cartas ----------
   const cardCache = new Map();
@@ -160,7 +167,8 @@
       // Clicar numa carta dele pra ler NÃO decide sozinho: precisa somar 2 antes de mostrar qualquer coisa da mão.
       if (p && !S.manualMe && (p.type === MSG.SEL_IDLE || p.type === MSG.SEL_BATTLE)) {
         const since = lastInput > p.t;
-        const w = inputTask ? 2 : since && performance.now() - lastInput < 1500 ? 1 : !since ? -2 : 0;
+        // só a PRIMEIRA resposta dentro do seu clique é sua; a CPU respondendo em seguida, na mesma tarefa, não conta
+        const w = inputTask ? (inputUsed ? 0 : (inputUsed = true, 2)) : since && performance.now() - lastInput < 1500 ? 1 : !since ? -2 : 0;
         voteMe(p.player, w);
       }
       if (p && trusted() && p.player === S.me) recDecision(p, a[1]);
@@ -190,12 +198,13 @@
   }
   let lastInput = 0;
   let inputTask = false; // true enquanto o jogo processa um clique/tecla seu (mesma tarefa do evento)
+  let inputUsed = false;
   let orderHint = null;
   for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown']) {
     addEventListener(ev, (e) => {
       if (e.composedPath && e.composedPath().includes(ui.host)) return; // cliques no painel não contam
       lastInput = performance.now();
-      inputTask = true;
+      inputTask = true; inputUsed = false;
       setTimeout(() => { inputTask = false; }, 0);
     }, true);
   }
@@ -203,7 +212,7 @@
   const trusted = () => S.me != null && (S.manualMe || S.meConfirmed);
   function voteMe(player, w) {
     if (!w) return;
-    S.meZ += player === 0 ? w : -w;
+    S.meZ = Math.max(-6, Math.min(6, S.meZ + (player === 0 ? w : -w)));
     if (Math.abs(w) >= 2) S.meStrong[w > 0 ? player : 1 - player] = true; // prova forte de quem é você
     const want = S.meZ >= 2 ? 0 : S.meZ <= -2 ? 1 : null;
     if (want == null || !S.meStrong[want]) return; // cliques de leitura no turno dele nunca decidem sozinhos
@@ -211,7 +220,7 @@
     if (S.meConfirmed && Math.abs(S.meZ) < 4) return; // pra trocar depois de confirmado precisa de muita prova
     if (S.meConfirmed) { if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; } S.oppSeen.clear(); } // registros do lado errado vão fora
     S.me = want; S.meConfirmed = true; S.meGuessed = false; S.meZ = want === 0 ? 2 : -2;
-    S.lastAdviceFor = null;
+    S.lastAdviceFor = null; S.lastAdvice = null; S.lastAdviceState = null;
     S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null;
   }
   addEventListener('click', (e) => {
@@ -222,6 +231,8 @@
   }, true);
 
   function resetDuel() {
+    try { clearTimeout(timer); } catch {}
+    S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; locksMemo = null;
     Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
       turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], synchro: null, equips: [], state: null, over: null });
   }
@@ -240,7 +251,11 @@
   const strip = (h) => String(h).replace(/<[^>]+>/g, '');
   // nunca grava carta escondida do oponente (mão, deck ou virada pra baixo)
   const hiddenOpp = (x) => {
-    if (!x || !trusted() || x.controller == null) return true;
+    if (!x || !trusted()) return true;
+    if (x.controller == null) {
+      const P = S.state && S.state.players[S.me];
+      return !(P && [...(P.hand || []), ...P.monsters, ...P.spells].some((y) => y && y.code === x.code));
+    }
     if (x.controller === S.me) return false;
     if (x.location & LOC.GRAVE) return false;
     if (x.location & (LOC.HAND | LOC.DECK | LOC.EXTRA)) return true;
@@ -373,7 +388,7 @@
         const c = card(m.code ?? m.card);
         S.lastEvent = { kind: 'activate', player: p, card: c };
         S.acts.push({ player: p, code: c.code }); if (S.acts.length > 4) S.acts.shift();
-        if (p === S.me) S.myAct = c.code;
+        if (trusted() && p === S.me) S.myAct = c.code;
         seen(p, c.code, 'ativou');
         pushLog(`${who(p)} ativou ${c.name}`);
         break;
@@ -431,7 +446,7 @@
     const players = [0, 1].map((p) => {
       const fp = f.players[p];
       const mine = trusted() && p === me;
-      const pub = (x) => x && (x.isPublic || mine);
+      const pub = (x) => x && (mine || (x.isPublic && (x.position == null || (x.position & (POS.FU_ATK | POS.FU_DEF)) !== 0)));
       const mon = q(p, LOC.MZONE).map((x, i) => x && {
         seq: i, pos: x.position, faceup: (x.position & (POS.FU_ATK | POS.FU_DEF)) !== 0,
         atkPos: (x.position & (POS.FU_ATK | POS.FD_ATK)) !== 0,
@@ -472,7 +487,7 @@
   // efeito que se usa da mão (Kalut, Gorz, Honest, Kuriboh…): vale guardar
   const handEffect = (c) => isMonster(c) && textHas(c, /(send|discard) this card from your hand|you can discard this card[;:]|special summon this card from your hand.*(damage|take|battle)|when you take (battle )?damage.*special summon this card|during the damage step.*this card from your hand/i);
   // efeito no cemitério (Vayu, Plaguespreader…): prefere cemitério a banir
-  const graveEffect = (c) => textHas(c, /(if|while) this card is in (the|your) (graveyard|gy)|this card in your (graveyard|gy)|banish this card from your (graveyard|gy)/i);
+  const graveEffect = (c) => textHas(c, /(if|while) this card is in (the|your) (graveyard|gy)|this card in your (graveyard|gy)|banish this card from your (graveyard|gy)|remove (this card in your graveyard|this card from your graveyard) from play|remove from play this card/i);
 
   // "If you control a "Blackwing" monster other than "X", you can Special Summon this card (from your hand)"
   function freeSummonAfter(c) {
@@ -569,7 +584,7 @@
 
   // avalia uma magia/armadilha que dá pra ativar agora: [texto, prioridade]
   // ainda tem Battle Phase neste turno pra você?
-  const bpLeft = () => (S.prompt && S.prompt.type === MSG.SEL_IDLE ? !!(S.prompt.to_bp ?? S.prompt.can_battle_phase) : S.turnPlayer === S.me && S.phase !== 256 && S.phase !== 512);
+  const bpLeft = () => (S.prompt && S.prompt.type === MSG.SEL_IDLE ? !!(S.prompt.to_bp ?? S.prompt.can_battle_phase) : S.turnPlayer === S.me && S.turn > 1 && S.phase !== 256 && S.phase !== 512);
   function adviceForActivation(c, st, ctx = {}) {
     const me = st.players[S.me], op = st.players[opp()];
     const oppMon = op.monsters.filter(Boolean).length, myMon = me.monsters.filter(Boolean).length;
@@ -773,7 +788,15 @@
     if (/inflict \d+ damage|inflict damage to your opponent equal to \d/i.test(t) && /once per turn|each|standby/i.test(t)) k.burn = true;
     return k;
   }
+  let locksMemo = null;
   function locks(st) {
+    const sig = st.players.map((P) => [...P.monsters, ...P.spells].map((x) => (x && x.faceup && x.known ? `${x.code}:${x.atk || 0}:${x.level || 0}` : '-')).join(',')).join('|') + '#' + JSON.stringify(S.equips || []) + '#' + S.me;
+    if (locksMemo && locksMemo.sig === sig) return locksMemo.r;
+    const r0 = locksRaw(st);
+    locksMemo = { sig, r: r0 };
+    return r0;
+  }
+  function locksRaw(st) {
     const r = { atkCap: null, lvCap: null, noAttack: false, trapLock: false, gyBanish: false, equipNoAtk: 0, blockAll: false, src: [], oppTargets: [] };
     for (const pl of [S.me, opp()]) {
       const P = st.players[pl];
@@ -1155,7 +1178,8 @@
       const pair = (x, y) => (isTuner(y.code) || isTuner(x.c.code)) && !(isTuner(y.code) && isTuner(x.c.code));
       const graveYs = [...new Map(me.grave.map((g) => [g, card(g)])).values()].filter((y) => isMonster(y) && selfRevive(y));
       for (const x of sums.filter((y) => !y.trib.length)) {
-        const m = (x.c.textEn || '').match(/send 1 (earth|water|fire|wind|light|dark)? ?(?:[\w-]+ )?monster from your deck to the (?:gy|graveyard)/i);
+        const sentDump = (x.c.textEn || '').split(/(?<=\.)\s+/).find((q) => /send 1 .{0,30}monster from your deck to the (?:gy|graveyard)/i.test(q) && /when this card is (?:normal |flip )?summoned|^you can|once per turn/i.test(q) && !/destroyed|discard/i.test(q));
+        const m = sentDump && sentDump.match(/send 1 (earth|water|fire|wind|light|dark)? ?(?:[\w-]+ )?monster from your deck to the (?:gy|graveyard)/i);
         if (!extra.length) continue;
         const want = m && m[1] ? ATTRV[m[1].toUpperCase()] : 0;
         const ys = [
@@ -1371,7 +1395,7 @@
         const atk = am && am.known ? am.atk || 0 : 0;
         const tg = ev.target && ev.target.controller === S.me ? meS.monsters[ev.target.sequence] : null;
         const loses = tg ? (tg.atkPos ? atk >= (tg.atk || 0) : atk > (tg.def || 0)) : false;
-        const dmg = !tg ? atk : tg.atkPos && loses ? atk - (tg.atk || 0) : 0;
+        const dmg = !tg ? atk : tg.atkPos && loses ? atk - (tg.atk || 0) : !tg.atkPos && loses && am && piercing(am.code) ? atk - (tg.def || 0) : 0;
         const bigger = opS.monsters.filter((m) => m && m.known && m.faceup && m.atkPos && m !== am && (m.atk || 0) > atk && !S.attackedSeqs.has(`${opp()}:${m.seq}`));
         const lethal = dmg >= meS.lp;
         const use = lethal || (!bigger.length && (dmg >= 1000 || (loses && monValue(tg) >= 1500)));
@@ -1649,9 +1673,9 @@
   }
 
   // ---------- interface ----------
-  let imgTpl = null;
+  let imgTpl = null, imgScan = 0;
   const IMG = (code) => {
-    if (!imgTpl) for (const im of document.images) {
+    if (!imgTpl && performance.now() - imgScan > 1000) for (const im of (imgScan = performance.now(), document.images)) {
       const mm = (im.currentSrc || im.src || '').match(/^(.*?\D)(\d{5,9})(\.(?:jpe?g|webp|png)(?:\?.*)?)$/i);
       if (mm && S.byCode.has(Number(mm[2])) && !(ui.host && ui.host.contains(im))) { imgTpl = [mm[1], mm[3]]; break; }
     }
@@ -1690,6 +1714,7 @@
       .step{display:grid;grid-template-columns:40px 1fr;gap:9px;align-items:start;padding:7px 8px;margin-bottom:6px;border-radius:10px;
         background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-left:3px solid var(--k)}
       .step.noimg{grid-template-columns:1fr}
+      .ph{display:block;width:100%;aspect-ratio:59/86;border-radius:4px;background:linear-gradient(160deg,#3b2a1a,#1d2238)}
       .step img{width:40px;height:58px;object-fit:cover;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
       .chip{display:inline-block;font:700 10.5px/1 inherit;letter-spacing:.05em;text-transform:uppercase;color:#0b1020;background:var(--k);padding:3px 7px;border-radius:99px;margin-right:6px}
       .num{display:inline-block;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.1);text-align:center;font:700 11px/18px inherit;margin-right:6px;color:#fff}
@@ -1774,7 +1799,7 @@
     body.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
     (document.body || document.documentElement).appendChild(host);
 
-    const img = (code, cls = '') => (code && IMG(code) ? `<img class="${cls}" loading="lazy" src="${IMG(code)}" alt="">` : '');
+    const img = (code, cls = '') => { const u = code ? IMG(code) : ''; return u ? `<img class="${cls}" loading="lazy" src="${esc(u)}" alt="">` : code ? `<span class="ph ${cls}"></span>` : ''; };
     const cardRow = (code, meta = '') => {
       const c = card(code);
       return `<div class="card" data-code="${code}">${img(code)}<div><div class="n">${esc(c.name)}</div><div class="m">${esc(kindLabel(c))}${meta ? ' · ' + meta : ''}</div></div><div class="tx">${esc(c.text)}</div></div>`;
@@ -1830,8 +1855,8 @@
             const rows = [...cnt.entries()].map(([c, n]) => ({ c: card(c), n })).sort((x, y) => y.n - x.n || x.c.name.localeCompare(y.c.name)).slice(0, 10);
             html += '<h4>Chance da próxima compra</h4><table>' + rows.map((x) => `<tr><td>${x.n}×</td><td>${esc(x.c.name)}</td><td class="barcell"><i style="width:${Math.round((x.n / N) * 100 * 4)}%"></i></td><td class="r">${pct(x.n / N)}</td></tr>`).join('') + '</table>';
           }
-          if (S.oppSeen.size) html += '<h4>Cartas que ele já mostrou</h4><div class="thumbs">' + [...S.oppSeen.keys()].map((c) => !IMG(c) ? `<span class="nm">${esc(card(c).name)}</span>` : `<img loading="lazy" src="${IMG(c)}" title="${esc(card(c).name)}">`).join('') + '</div>';
-          if (P[b].grave.length) html += '<h4>Cemitério dele</h4><div class="thumbs">' + P[b].grave.map((c) => !IMG(c) ? `<span class="nm">${esc(card(c).name)}</span>` : `<img loading="lazy" src="${IMG(c)}" title="${esc(card(c).name)}">`).join('') + '</div>';
+          if (S.oppSeen.size) html += '<h4>Cartas que ele já mostrou</h4><div class="thumbs">' + [...S.oppSeen.keys()].map((c) => !IMG(c) ? `<span class="nm">${esc(card(c).name)}</span>` : `<img loading="lazy" src="${esc(IMG(c))}" title="${esc(card(c).name)}">`).join('') + '</div>';
+          if (P[b].grave.length) html += '<h4>Cemitério dele</h4><div class="thumbs">' + P[b].grave.map((c) => !IMG(c) ? `<span class="nm">${esc(card(c).name)}</span>` : `<img loading="lazy" src="${esc(IMG(c))}" title="${esc(card(c).name)}">`).join('') + '</div>';
           html += '<h4>Registro</h4><div class="log">' + S.log.slice(-10).reverse().map((l) => `<div>${esc(l)}</div>`).join('') + '</div>';
         }
         const recs = loadRecs();
