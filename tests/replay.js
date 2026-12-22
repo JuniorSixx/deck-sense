@@ -147,6 +147,8 @@ function restoreAndRun(duel, snap) {
   S.myAct = ctx.myAct ?? null;
   S.lastEvent = hydrateEvent(ctx.lastEvent);
   S.attackedSeqs = new Set(ctx.attackedSeqs || []);
+  S.attackCount = new Map(ctx.attackCount || []);
+  S.equips = ctx.equips || [];
   S.prompt = JSON.parse(JSON.stringify(snap.prompt));
   S.state = st;
   const rawSteps = window.__DA_RAW_SUG(st);
@@ -264,6 +266,7 @@ if (genPath && scenarioEntries.length) {
     "  S.myAct = ctx.myAct ?? null;",
     "  S.lastEvent = ctx.lastEvent && ctx.lastEvent.code ? { ...ctx.lastEvent, card: { code: ctx.lastEvent.code, name: (S.byCode.get(ctx.lastEvent.code)||{}).name||'', nameEn: (S.byCode.get(ctx.lastEvent.code)||{}).name||'', textEn: (S.byCode.get(ctx.lastEvent.code)||{}).desc||'', type: Number((S.byCode.get(ctx.lastEvent.code)||{}).type)||0 } } : (ctx.lastEvent || null);",
     "  S.attackedSeqs = new Set(ctx.attackedSeqs || []);",
+    "  S.attackCount = new Map(ctx.attackCount || []); S.equips = ctx.equips || [];",
     "  S.prompt = JSON.parse(JSON.stringify(prompt)); S.state = st;",
     "  console.log('\\n### ' + e.label);",
     "  console.log(window.__DA_SUG(S.state).join('\\n'));",

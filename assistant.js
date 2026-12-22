@@ -26,7 +26,7 @@
   const S = {
     lib: null, data: null, pt: null, byCode: new Map(), duel: null,
     synchro: null, me: null, manualMe: false, pending: null, prompt: null, lastEvent: null,
-    turn: 0, chainLen: 0, chainCodes: [], turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(),
+    turn: 0, chainLen: 0, chainCodes: [], turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [],
     mainMod: null, validator: null, idToPass: null,
   };
 
@@ -242,7 +242,7 @@
   function resetDuel() {
     try { clearTimeout(timer); } catch {}
     S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; locksMemo = null;
-    Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meNote: null, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
+    Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meNote: null, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
       turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], synchro: null, equips: [], state: null, over: null });
   }
 
@@ -340,6 +340,8 @@
         chainLen: S.chainLen || 0, chainCodes: (S.chainCodes || []).slice(),
         myAct: S.myAct || null, lastEvent,
         attackedSeqs: [...(S.attackedSeqs || [])],
+        attackCount: [...(S.attackCount || [])],
+        equips: (S.equips || []).map((e) => ({ eq: { controller: e.eq.controller, sequence: e.eq.sequence }, tg: { controller: e.tg.controller, sequence: e.tg.sequence } })),
       },
       state: { players },
       prompt: sanitizePrompt(m),
@@ -434,7 +436,7 @@
       return;
     }
     switch (t) {
-      case MSG.NEW_TURN: S.borrowed = new Set(); S.chainLen = 0; S.chainCodes = []; S.attackedSeqs.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
+      case MSG.NEW_TURN: S.borrowed = new Set(); S.chainLen = 0; S.chainCodes = []; S.attackedSeqs.clear(); S.attackCount.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
       case MSG.NEW_PHASE: S.chainLen = 0; S.chainCodes = []; S.phase = m.phase; if (!inBattle(m.phase)) S.lastEvent = null; break;
       case MSG.WIN:
         S.over = m.player;
@@ -481,7 +483,7 @@
         const a = m.attacker || m.card || {};
         const p = a.controller ?? m.player;
         S.lastEvent = { kind: 'attack', player: p, attacker: a, target: m.target || m.defender || null, turn: S.turn, phase: S.phase };
-        if (a.sequence != null) S.attackedSeqs.add(`${p}:${a.sequence}`);
+        if (a.sequence != null) { const k = `${p}:${a.sequence}`; S.attackedSeqs.add(k); S.attackCount.set(k, (S.attackCount.get(k) || 0) + 1); }
         break;
       }
       case MSG.DAMAGE: case MSG.PAY_LPCOST: pushLog(`${who(m.player)} perdeu ${m.amount} LP`); break;
@@ -498,6 +500,7 @@
         // monstro dele que veio pro meu campo (Brain Control): volta no fim do turno, tributo de graça
         if (from.location === LOC.MZONE && to.location === LOC.MZONE && S.me != null && from.controller === opp() && to.controller === S.me) (S.borrowed = S.borrowed || new Set()).add(to.sequence);
         if (S.borrowed && from.location === LOC.MZONE && from.controller === S.me && !(to.location === LOC.MZONE && to.controller === S.me)) S.borrowed.delete(from.sequence);
+        if (from.location === LOC.MZONE) { const k = `${from.controller}:${from.sequence}`; S.attackedSeqs.delete(k); S.attackCount.delete(k); } // quem entrar nessa zona ainda não atacou
         // equipamento ou monstro equipado saiu da zona: a ligação acaba
         if (S.equips && S.equips.length && (from.location === LOC.MZONE || from.location === LOC.SZONE)) {
           const same = (x) => x && x.controller === from.controller && x.sequence === from.sequence;
@@ -567,7 +570,7 @@
   }
 
   // efeito que se usa da mão (Kalut, Gorz, Honest, Kuriboh…): vale guardar
-  const handEffect = (c) => isMonster(c) && textHas(c, /(send|discard) this card from your hand|you can discard this card[;:]|special summon this card from your hand.*(damage|take|battle)|when you take (battle )?damage.*special summon this card|during the damage step.*this card from your hand/i);
+  const handEffect = (c) => isMonster(c) && textHas(c, /(send|discard) this card from your hand|you can discard this card(?: to the (?:gy|graveyard))?[;:,]|special summon this card from your hand.*(damage|take|battle)|when you take (battle )?damage.*special summon this card|during the damage step.*this card from your hand/i);
   const isHandTrapOnly = (c) => handEffect(c) && (c.atk || 0) <= 500 && (c.def || 0) <= 500;
   const isAttackBanishDraw = (c) => isMonster(c) && /targeted for an attack.{0,40}banish this card.{0,40}draw 1 card.{0,30}end the battle phase/i.test(c.textEn || '');
   const isBanishTwoDraw = (c) => isMonster(c) && /target 1 face-up monster you control and this card.{0,40}banish both.{0,40}draw 2 cards/i.test(c.textEn || '');
@@ -664,19 +667,198 @@
     if (m[2] && attrName(t.code) === m[2].toUpperCase()) return false;
     return true;
   };
+  // ---------- ataques múltiplos e equipamentos (qualquer deck, pelo texto da carta) ----------
+  const _multi = new Map();
+  // quantas vezes o monstro ataca: n fixo, perEquip (Ben Kei) e defAgain (ataca de novo ao atacar monstro em defesa)
+  function multiAtk(code) {
+    if (_multi.has(code)) return _multi.get(code);
+    const c = card(code), t = isMonster(c) ? normText(c.textEn) : '';
+    const r = {
+      n: /can (?:make a second attack|attack twice|make (?:up to )?(?:2|two) attacks) during (?:each|your|the same|the) battle phase/i.test(t) ? 2 : 1,
+      perEquip: +((t.match(/for each equip card equipped to this card, it gains (\d+) additional attack/i) || [])[1] || 0),
+      defAgain: /if this card attacks a defense position monster, it can make a second attack in a row/i.test(t),
+    };
+    r.special = r.n > 1 || r.perEquip > 0 || r.defAgain;
+    if (S.byCode.size) _multi.set(code, r);
+    return r;
+  }
+  const _equip = new Map();
+  // magia de equipamento que fortalece: quanto dá, por carta/monstro, perfurante, em quem pode equipar
+  function equipInfo(code) {
+    if (_equip.has(code)) return _equip.get(code);
+    const c = card(code), t = normText(c.textEn);
+    let r = null;
+    if (isSpell(c) && (Number(c.type) & TYPE.EQUIP) && !/equipped monster cannot (?:declare an )?attack|take control|loses \d+ atk/i.test(t)) {
+      const m = t.match(/equipped monster gains (\d+) ATK(?:\s*(?:\/|and)\s*DEF)?(?: for each ([^.]+))?/i);
+      const pierce = /equipped monster attacks a defense position monster.{0,60}(?:piercing|inflict)/i.test(t);
+      const per = !m || !m[2] ? null : /spell.{0,8}trap/i.test(m[2]) && /you control/i.test(m[2]) ? 'st' : /monster/i.test(m[2]) && /you control/i.test(m[2]) ? 'mon' : 'x';
+      if ((m || pierce) && per !== 'x') {
+        const only = t.match(/equip(?:ped)? only to (?:a |an )?(?:"([^"]+)"|([\w-]+?)(?:-type)? monster)/i);
+        r = { code, plus: m ? +m[1] : 0, per, pierce, arche: only && only[1], kind: only && only[2] && !/^(?:face-up|effect|normal)$/i.test(only[2]) ? only[2].toLowerCase() : null, banishes: /leaves the field.{0,20}banish the equipped monster/i.test(t) };
+      }
+    }
+    if (S.byCode.size) _equip.set(code, r);
+    return r;
+  }
+  const canEquip = (ei, code) => (!ei.arche || inArche(code, ei.arche)) && (!ei.kind || raceName(code).toLowerCase() === ei.kind || attrName(code).toLowerCase() === ei.kind);
+  const equipPlus = (ei, P) => (!ei ? 0 : ei.plus * (ei.per === 'st' ? P.spells.filter(Boolean).length : ei.per === 'mon' ? P.monsters.filter((m) => m && m.faceup).length : 1));
+  // equipamentos já presos num monstro meu (códigos), pela ligação que o motor informou
+  function equipsOn(st, seq) {
+    const out = [];
+    for (const e of S.equips || []) {
+      if (!e.tg || e.tg.controller !== S.me || e.tg.sequence !== seq) continue;
+      const z = ((st.players[e.eq.controller] || {}).spells || [])[e.eq.sequence];
+      if (z && z.faceup && z.known) out.push(z.code);
+    }
+    return out;
+  }
+  const plusOf = (m, P) => (m.eqs || []).reduce((s, code) => s + equipPlus(equipInfo(code), P), 0);
+  // bônus que muda com o campo (Mage Power, United We Stand): acerta o ATK depois de cada mudança
+  function syncEquips(P) {
+    for (const m of P.monsters) {
+      if (!m || !m.eqs) continue;
+      const now = plusOf(m, P);
+      m.atk = Math.max(0, (m.atk || 0) + now - (m.eqNow || 0)); m.eqNow = now;
+    }
+  }
+  const freeST = (P) => Math.max(0, 5 - P.spells.slice(0, 5).filter(Boolean).length);
+  function withEquips(proj, list, seq) {
+    const P0 = proj.players[S.me];
+    const P = { ...P0, monsters: P0.monsters.map((m) => (m ? { ...m, eqs: (m.eqs || []).slice() } : null)), spells: P0.spells.slice() };
+    const m = P.monsters.find((x) => x && x.seq === seq);
+    for (const e of list) {
+      if (e.from !== 'szone') {
+        let i = [0, 1, 2, 3, 4].find((k) => !P.spells[k]);
+        if (i == null) i = P.spells.length;
+        P.spells[i] = { seq: i, faceup: true, known: true, code: e.code };
+      }
+      m.eqs.push(e.code);
+    }
+    syncEquips(P);
+    return { ...proj, players: proj.players.map((x, i) => (i === S.me ? P : x)) };
+  }
+  // cada ataque vira uma vaga: Ben Kei com 2 equipamentos são 3 vagas do mesmo monstro
+  function attackSlots(list, inTurn) {
+    const out = [];
+    for (const a of list) {
+      const ma = multiAtk(a.code), eqs = a.eqs || [];
+      const used = inTurn && a.seq != null ? S.attackCount.get(`${S.me}:${a.seq}`) || 0 : 0;
+      const n = Math.max(1, ma.n + ma.perEquip * eqs.length - used);
+      const base = { ...a, pierce: piercing(a.code) || eqs.some((e) => (equipInfo(e) || {}).pierce), again: { left: ma.defAgain && !used ? 1 : 0 } };
+      for (let i = 0; i < n; i++) out.push({ ...base });
+    }
+    return out;
+  }
+  // qual vaga gastar neste alvo: a que perde menos dano direto (perfurante e "ataca de novo" saem quase de graça)
+  function pickAttacker(pool, t, need) {
+    let i = -1, bl = 0;
+    const loss = (a) => (t.atkPos ? a.atk : (a.pierce ? need : a.atk) - (a.again.left ? a.atk : 0));
+    pool.forEach((a, j) => { if (a.atk > need) { const l = loss(a); if (i < 0 || l < bl) { i = j; bl = l; } } });
+    return i;
+  }
+  const slotNames = (pool) => {
+    const g = new Map();
+    for (const a of pool) { const k = a.seq != null ? a.seq : a; if (!g.has(k)) g.set(k, { a, n: 0 }); g.get(k).n++; }
+    return [...g.values()].map(({ a, n }) => `<b>${esc(a.name)}</b>${n > 1 ? ` (${n} vezes)` : ''}`);
+  };
+  // melhor uso dos equipamentos disponíveis neste campo: em quem e quais. Só gasta o que rende.
+  function bestEquipPlay(proj, avail, risky) {
+    const op = proj.players[opp()], P = proj.players[S.me];
+    if (!avail.length) return null;
+    const fight = (pr) => {
+      const L = locks(pr);
+      return simBattle(pr.players[S.me].monsters.filter((m) => m && m.faceup && m.atkPos && !m.cantAttack && canAttackUnder(L, m)), op, true);
+    };
+    const oppTop = Math.max(0, ...op.monsters.filter((m) => m && m.known && m.faceup).map((m) => m.atk || 0));
+    const U = (r, n) => r.dmg + 800 * r.kills - n * (risky ? 1200 : 700);
+    const base = fight(proj);
+    if (base.dmg >= op.lp) return null;
+    const L0 = locks(proj);
+    const tgs = P.monsters.filter((m) => m && m.faceup && m.atkPos && !m.cantAttack && !(L0.blockedSeq && L0.blockedSeq.has(m.seq)));
+    const pool = avail.slice(0, 5);
+    const room = freeST(P);
+    const seen = new Set();
+    let best = null;
+    for (let mask = 1; mask < 1 << pool.length; mask++) {
+      const list = pool.filter((_, i) => mask & (1 << i));
+      if (list.filter((e) => e.from !== 'szone').length > room || list.filter((e) => e.search).length > 1) continue;
+      const key = list.map((e) => e.code).sort().join(',');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const m of tgs) {
+        if (!list.every((e) => canEquip(equipInfo(e.code), m.code))) continue;
+        const pr1 = withEquips(proj, list, m.seq);
+        const r = fight(pr1);
+        const stays = pr1.players[S.me].monsters.find((x) => x && x.seq === m.seq).atk <= oppTop; // ainda perde pro maior dele: morre com tudo no próximo turno
+        const x = { seq: m.seq, mcode: m.code, list, r, lethal: r.dmg >= op.lp, u: U(r, list.length) - list.filter((e) => equipInfo(e.code).banishes).length * 150 - (stays ? 900 : 0) };
+        const win = !best || (x.lethal !== best.lethal ? x.lethal : x.lethal ? (list.length !== best.list.length ? list.length < best.list.length : x.u > best.u) : x.u > best.u);
+        if (win) best = x;
+      }
+    }
+    return best && (best.lethal || best.u > U(base, 0)) ? best : null;
+  }
+  // equipamentos que dá pra usar neste turno (mão ou baixados), fora os que os passos já gastam
+  function equipAvail(st, steps, proj) {
+    const P = st.players[S.me], p = S.prompt || {};
+    const face = st.players.some((x) => x.monsters.some((m) => m && m.faceup));
+    const act = new Set((p.activates || []).map((a) => a.code));
+    const spent = new Map();
+    for (const s of steps || []) for (const u of s.use || []) if (u.zone === 'hand') spent.set(u.code, (spent.get(u.code) || 0) + 1);
+    const out = [];
+    for (const h of P.hand || []) {
+      if (!equipInfo(h.code)) continue;
+      if (spent.get(h.code)) { spent.set(h.code, spent.get(h.code) - 1); continue; }
+      if (face && !act.has(h.code)) continue; // o jogo não deixa ativar agora
+      out.push({ code: h.code, from: 'hand' });
+    }
+    for (const a of p.activates || []) if (a.location === LOC.SZONE && equipInfo(a.code)) out.push({ code: a.code, from: 'szone' });
+    for (const code of (proj && proj.returned) || []) if (equipInfo(code)) out.push({ code, from: 'hand' });
+    if ((steps || []).some((s) => s.searchEquip)) {
+      const PJ = proj.players[S.me];
+      const b = [...new Set([...(P.deck || []), ...P.grave])].map(equipInfo).filter(Boolean).sort((x, y) => equipPlus(y, PJ) - equipPlus(x, PJ))[0];
+      if (b) out.unshift({ code: b.code, from: 'hand', search: true });
+    }
+    return out;
+  }
+  // "quando for Normal Summon: invoque 1 monstro da mão" (Marauding Captain)
+  function nsFromHand(c) {
+    const m = isMonster(c) && normText(c.textEn).match(/when this card is normal summoned:? (?:you can )?special summon 1 (?:level (\d+) or lower )?(?:"([^"]+)" |(\w[\w-]*?)(?:-type)? )?monster (?:with (\d+) or less atk )?from your hand/i);
+    return m ? { lv: +m[1] || 0, arche: m[2], kind: m[3] && m[3].toLowerCase(), atk: m[4] ? +m[4] : null } : null;
+  }
+  const fitsFromHand = (f, x) => isMonster(x) && (!f.lv || x.level <= f.lv) && (!f.arche || inArche(x.code, f.arche)) && (!f.kind || raceName(x.code).toLowerCase() === f.kind || attrName(x.code).toLowerCase() === f.kind) && (f.atk == null || (x.atk || 0) <= f.atk);
+  // dano que o monstro promete com os equipamentos da mão (compara Ben Kei, Mataza e atacante comum)
+  function strikeValue(c, st, deep) {
+    const P = st.players[S.me];
+    const eq = (P.hand || []).map((h) => equipInfo(h.code)).filter((e) => e && canEquip(e, c.code)).slice(0, freeST(P));
+    const cnt = { spells: [...P.spells.filter(Boolean), ...eq], monsters: [...P.monsters.filter((m) => m && m.faceup), { faceup: true }] };
+    const ma = multiAtk(c.code);
+    let v = (Math.max(0, c.atk || 0) + eq.reduce((s, e) => s + equipPlus(e, cnt), 0)) * (ma.n + ma.perEquip * eq.length);
+    const f = !deep && nsFromHand(c);
+    if (f) v = (c.atk || 0) + Math.max(0, ...(P.hand || []).map((h) => card(h.code)).filter((x) => x.code !== c.code && fitsFromHand(f, x)).map((x) => strikeValue(x, st, true)));
+    return v;
+  }
+  const bestPartner = (f, codes, st) => [...new Set(codes)].map(card).filter((x) => fitsFromHand(f, x)).sort((a, b) => strikeValue(b, st, true) - strikeValue(a, st, true));
+  // limpa todas as magias/armadilhas do campo: destruindo ou devolvendo
+  const wipesST = (c) => (/return all spell and trap cards on the field to the hand/i.test(c.textEn || '') ? 'return' : /destroy all spell (?:and|or) trap cards|destroy all spell\/trap/i.test(c.textEn || '') ? (/your opponent controls/i.test(c.textEn) ? 'opp' : 'all') : null);
+
   function planBattle(st, attackers) {
     const me = st.players[S.me], op = st.players[opp()];
     const mons = me.monsters.filter(Boolean);
-    const atkOf = (a) => (mons.find((x) => x.seq === a.sequence) || {}).atk ?? a.atk ?? a.c.atk;
-    const atk = attackers.map((a) => ({ code: a.code, name: a.c.name, atk: atkOf(a), faceup: true, seq: a.sequence })).filter((a) => (a.atk || 0) > 0).sort((x, y) => monValue(x) - monValue(y));
+    const monAt = (a) => mons.find((x) => x.seq === a.sequence);
+    const atkOf = (a) => (monAt(a) || {}).atk ?? a.atk ?? a.c.atk;
+    const eqsOf = (a) => (monAt(a) || {}).eqs || equipsOn(st, a.sequence);
+    const each = attackers.map((a) => ({ code: a.code, name: a.c.name, atk: atkOf(a), faceup: true, seq: a.sequence, eqs: eqsOf(a) })).filter((a) => (a.atk || 0) > 0).sort((x, y) => monValue(x) - monValue(y));
+    const atk = attackSlots(each, true);
+    const nSlots = (a) => atk.filter((x) => x.seq === a.seq).length;
     const targets = op.monsters.filter(Boolean);
-    const setST = op.spells.filter((s) => s && !s.faceup).length;
+    const setST = locks(st).trapLock ? 0 : op.spells.filter((s) => s && !s.faceup).length; // com Jinzo/Decreto em campo as armadilhas dele não funcionam
     const out = [];
     if (!targets.length) {
       const total = atk.reduce((s, a) => s + a.atk, 0);
       if (total >= op.lp) out.push(step('letal', 0, `Ataque direto soma <b>${total}</b> e ele tem ${op.lp} LP${setST ? ', se as cartas baixadas dele não pararem' : ''}.`));
-      atk.forEach((a) => out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> ataca direto (${a.atk}).`)));
-      if (setST) out.push(step('aviso', 0, `Ele tem ${setST} carta(s) baixada(s). Ataque um por vez, começando pelo <b>${esc(atk[0]?.name || '')}</b> (o menos valioso).`));
+      each.forEach((a) => { const n = nSlots(a); out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> ataca direto ${n > 1 ? `<b>${n} vezes</b> (${a.atk} cada, ${a.atk * n} no total)` : `(${a.atk})`}.`, { seq: a.seq })); });
+      if (setST && each.length === 1 && atk.length > 1) out.push(step('aviso', 0, `Ele tem ${setST} carta(s) baixada(s): se uma delas parar o monstro, você perde todos os ataques.`));
+      else if (setST) out.push(step('aviso', 0, `Ele tem ${setST} carta(s) baixada(s). Ataque um por vez, começando pelo <b>${esc(atk[0]?.name || '')}</b> (o menos valioso).`));
       out.stats = { lethal: total >= op.lp ? 1 : 0, dmg: total, killed: 0 };
       return out;
     }
@@ -685,6 +867,7 @@
     let cleared = true;
     let dealt = 0; // dano que já entra atacando monstros (incluindo perfurante)
     let killed = 0;
+    let soft = 0; // dano que entra se o monstro virado sair
     const known = targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def));
     const boosts = (st.players[S.me].hand || []).map((h) => card(h.code)).filter((c) => /damage step/i.test(c.textEn) && /gains? (\d+) ATK/i.test(c.textEn) && handEffect(c))
       .map((c) => ({ code: c.code, plus: +c.textEn.match(/gains? (\d+) ATK/i)[1], arche: (c.textEn.match(/your "([^"]+)" monster/i) || [])[1] }));
@@ -701,14 +884,16 @@
       let i = -1;
       // quem tira sem batalhar (Catastor) tem preferência; depois, o mais fraco que passa
       pool.forEach((a, j) => { if (autoKill(a.code, t) && (i < 0 || !autoKill(pool[i].code, t) || a.atk < pool[i].atk)) i = j; });
-      if (i < 0) pool.forEach((a, j) => { if (a.atk > need && (i < 0 || a.atk < pool[i].atk)) i = j; });
+      if (i < 0) i = pickAttacker(pool, t, need);
       if (i >= 0) {
         const a = pool.splice(i, 1)[0];
         const ak = autoKill(a.code, t) && !(a.atk > need);
-        const dmg = ak ? 0 : t.atkPos ? a.atk - t.atk : piercing(a.code) ? a.atk - t.def : 0;
+        const dmg = ak ? 0 : t.atkPos ? a.atk - t.atk : a.pierce ? a.atk - t.def : 0;
+        const again = !t.atkPos && a.again.left > 0;
+        if (again) { a.again.left = 0; pool.push({ ...a }); }
         dealt += dmg;
         killed++;
-        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def})${ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}.`, { alvo: t.seq }));
+        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def})${ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}${again ? ' e ataca de novo em seguida' : ''}.`, { alvo: t.seq, seq: a.seq }));
       } else {
         // bônus da mão na Etapa de Dano (Kalut): vira a batalha?
         const boost = boosts.find((b) => pool.some((a) => (!b.arche || inArche(a.code, b.arche)) && a.atk + b.plus > need));
@@ -716,7 +901,7 @@
         if (a) {
           boosts.splice(boosts.indexOf(boost), 1);
           pool.splice(pool.indexOf(a), 1);
-          const dmg = t.atkPos ? a.atk + boost.plus - t.atk : piercing(a.code) ? a.atk + boost.plus - t.def : 0;
+          const dmg = t.atkPos ? a.atk + boost.plus - t.atk : a.pierce ? a.atk + boost.plus - t.def : 0;
           dealt += dmg;
           killed++;
           out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> e você usa <b>${esc(card(boost.code).name)}</b> da mão na batalha (+${boost.plus} = ${a.atk + boost.plus})${dmg ? ` · ${dmg} de dano` : ''}.`, { alvo: t.seq, use: [use(boost.code, 'descarte', 'hand')] }));
@@ -735,7 +920,8 @@
         // se sobra dano pra matar depois que o virado sair, testa com o mais forte que não faz falta; senão com o mais fraco
         const byAtk = pool.slice().sort((a, b) => b.atk - a.atk);
         let tester = null;
-        if (hidden === 1 && knownCleared && pool.length > 1) {
+        tester = byAtk.find((a) => a.again.left && a.atk >= 1500) || null; // ataca de novo ao bater em defesa: testar sai de graça
+        if (!tester && hidden === 1 && knownCleared && pool.length > 1) {
           for (const a of byAtk) { if (a.atk < 1500) break; const rest = pool.filter((x) => x !== a).reduce((s2, x) => s2 + x.atk, 0); if (rest >= op.lp) { tester = a; break; } }
           if (!tester && byAtk[0] && byAtk[0].atk >= 1500) tester = byAtk[0];
         }
@@ -746,10 +932,13 @@
           pool.length = 0;
         } else {
         pool.splice(pool.indexOf(a), 1);
-        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca primeiro o monstro virado dele${tester ? ', é o mais forte e passa a maioria das defesas' : ' (o que faz menos falta). Pode ser um de virar que destrói'}.`));
+        const again = a.again.left > 0;
+        if (again) { a.again.left = 0; pool.push({ ...a }); }
+        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca primeiro o monstro virado dele${again ? ', porque ao atacar monstro em defesa ele ataca de novo em seguida' : tester ? ', é o mais forte e passa a maioria das defesas' : ' (o que faz menos falta). Pode ser um de virar que destrói'}.`, { seq: a.seq }));
         const rest = pool.reduce((s2, x) => s2 + x.atk, 0);
         if (hidden === 1 && knownCleared && pool.length) {
-          out.push(step(rest >= op.lp ? 'letal' : 'depois', 0, `Se o virado sair, ${pool.map((x) => `<b>${esc(x.name)}</b>`).join(', ')} ${pool.length > 1 ? 'atacam' : 'ataca'} direto: ${rest} de dano${rest >= op.lp ? `, ele tem ${op.lp} LP` : ''}.`));
+          if (a.atk >= 1400) soft = rest;
+          out.push(step(rest >= op.lp ? 'letal' : 'depois', 0, `Se o virado sair, ${slotNames(pool).join(', ')} ${slotNames(pool).length > 1 ? 'atacam' : 'ataca'} direto: ${rest} de dano${rest >= op.lp ? `, ele tem ${op.lp} LP` : ''}.`, { who: pool.map((x) => x.code) }));
         }
         }
       }
@@ -759,12 +948,12 @@
       const total = pool.reduce((s, a) => s + a.atk, 0);
       const sum = total + dealt;
       totalDmg = sum;
-      out.push(step(sum >= op.lp ? 'letal' : 'depois', 0, `Com o campo dele limpo, ${pool.map((a) => `<b>${esc(a.name)}</b>`).join(', ')} ${pool.length > 1 ? 'atacam' : 'ataca'} direto: ${total} de dano${dealt ? ` (${sum} somando as batalhas)` : ''}${sum >= op.lp ? `, ele tem ${op.lp} LP` : ''}.`));
+      out.push(step(sum >= op.lp ? 'letal' : 'depois', 0, `Com o campo dele limpo, ${slotNames(pool).join(', ')} ${slotNames(pool).length > 1 ? 'atacam' : 'ataca'} direto: ${total} de dano${dealt ? ` (${sum} somando as batalhas)` : ''}${sum >= op.lp ? `, ele tem ${op.lp} LP` : ''}.`, { who: pool.map((x) => x.code) }));
     } else if (dealt >= op.lp) {
       out.unshift(step('letal', 0, `As batalhas somam <b>${dealt}</b> de dano e ele tem ${op.lp} LP${setST ? ', se as cartas baixadas dele não pararem' : ''}.`));
     }
     if (setST) out.push(step('aviso', 0, `${setST} carta(s) baixada(s) dele: ataque do menos valioso pro mais valioso.`));
-    out.stats = { lethal: totalDmg >= op.lp ? 1 : 0, dmg: totalDmg, killed };
+    out.stats = { lethal: totalDmg >= op.lp ? 1 : 0, dmg: totalDmg, killed, soft };
     return out;
   }
 
@@ -775,6 +964,8 @@
     const me = st.players[S.me], op = st.players[opp()];
     const oppMon = op.monsters.filter(Boolean).length, myMon = me.monsters.filter(Boolean).length;
     const oppST = op.spells.filter(Boolean).length, mySet = me.spells.filter((s) => s && !s.faceup).length;
+    const myEqs = me.spells.filter((s) => s && s.faceup && equipInfo(s.code)).length;
+    const myUp = me.spells.filter((s) => s && s.faceup && (Number(card(s.code).type) & (TYPE.CONT | TYPE.EQUIP | TYPE.FIELD))).length; // suas contínuas e equipamentos também saem
     const gy = [...me.grave, ...op.grave].map(card).filter(isMonster).sort((a, b) => b.atk - a.atk);
     const eff = effectFromDesc(c, ctx.desc);
     const lf = isMonster(c) && normText(c.textEn || '').match(/tribute 1 face-up ([\w-]+) monster; special summon 1 \1 monster from your deck/i);
@@ -849,6 +1040,14 @@
       }
       return [`Compre primeiro: mais cartas, mais opções.${extra}`, 3];
     }
+    // armadilha contínua que desliga as outras armadilhas (Royal Decree)
+    if (isTrap(c) && /negate all (?:other )?trap (?:card )?effects on the field/i.test(c.textEn || '')) {
+      const mineT = me.spells.filter((x) => x && x.code && x.code !== c.code && isTrap(card(x.code))).length;
+      const oppFD = op.spells.filter((x) => x && !x.faceup).length;
+      if (locks(st).trapLock) return ['As armadilhas já estão travadas. Guarde.', 0];
+      if (mineT > oppFD) return [`Desligaria ${mineT} armadilha(s) sua(s). Guarde.`, 0];
+      return oppFD ? [`Ative <b>antes</b> de invocar e atacar: as ${oppFD} carta(s) baixada(s) dele, se forem armadilha, param de funcionar.`, 2.9] : ['Ele não tem carta baixada. Guarde pra quando ele baixar ou ativar uma armadilha.', 0];
+    }
     if (isSpell(c) && /is normal summoned/i.test(c.textEn) && /add .* from your deck to your hand/i.test(c.textEn) && !me.spells.some((x) => x && x.faceup && x.code === c.code)) return ['Ative <b>antes</b> da Normal Summon: quando você invocar, ela busca um monstro no deck.', 2.2];
     // carta que busca no deck = vantagem de graça: usa cedo, na Main 1, antes de decidir o resto do turno
     {
@@ -856,6 +1055,17 @@
       const search = /(add|banish) (1|one|up to \d) .{0,100}from your deck/i.test(t) && /to your hand/i.test(t);
       if (isSpell(c) && search && !(Number(c.type) & TYPE.FIELD) && !/is (normal )?summoned/i.test(t)) {
         const late = /second standby phase|next standby phase/i.test(t);
+        // Hidden Armory: quem ativa não faz Normal Summon nem baixa monstro neste turno
+        if (/cannot normal summon\/set (?:the|during the|this) turn/i.test(t)) {
+          const pr = S.prompt || {};
+          const nsOpen = (pr.summons || []).length || (pr.monster_sets || []).length;
+          const left = [...new Set([...(me.deck || []), ...me.grave])].filter((x) => equipInfo(x)).length;
+          if (/equip spell/i.test(t) && me.deck && !left) return ['Não tem mais equipamento no deck nem no cemitério. Guarde.', 0];
+          if (nsOpen) {
+            const fighter = bpLeft() && me.monsters.some((m) => m && m.faceup && m.atkPos);
+            return [fighter ? 'Busque um equipamento agora: seu monstro em campo já ataca com ele neste turno. Você fica sem Normal Summon neste turno.' : 'Segure: quem usa esta carta não pode invocar nem baixar monstro neste turno, e agora você precisa da Normal Summon.', fighter ? 1 : 0];
+          }
+        }
         if (me.deck && !late) {
           const RV = Object.values(RACES).map((r) => r.toLowerCase());
           const sm = t.match(/add 1 (?:level (\d+) or lower )?(?:(earth|water|fire|wind|light|dark) )?([\w-]+?)(?:-type)? monster from your deck/i);
@@ -914,7 +1124,7 @@
       if (!bpLeft()) return ['Devolve as cartas pra mão: só vale antes de atacar ou combar. Guarde.', -1];
       if (!oppST) return ['Ele não tem magia/armadilha. Guarde.', -1];
       const lockST = locks(st).oppTargets.some((x) => x.z === 's');
-      return [`Devolve ${oppST} carta(s) dele pra mão${mySet ? ` (e ${mySet} sua(s))` : ''}${lockST ? ', incluindo a que trava o seu ataque' : ''}. Ele pode baixar de novo depois: use <b>antes</b> de atacar e ataque no mesmo turno.`, lockST || oppST >= 2 ? 2.8 : 1];
+      return [`Devolve ${oppST} carta(s) dele pra mão${mySet + myUp ? ` (e ${mySet + myUp} sua(s)${myEqs ? ', inclusive os equipamentos: equipe de novo depois' : ''})` : ''}${lockST ? ', incluindo a que trava o seu ataque' : ''}. Ele pode baixar de novo depois: use <b>antes</b> de atacar e ataque no mesmo turno.`, lockST || oppST >= 2 ? 2.8 : 1];
     }
     {
       const dbl = (c.textEn || '').match(/double the atk of all ([\w-]+?)(?:-type)? monsters you (?:currently )?control/i);
@@ -935,12 +1145,12 @@
     if (textHas(c, /destroy all monsters on the field/i)) return oppMon > myMon ? ['Ele tem mais monstros que você: vale limpar o campo.', 2] : ['Destrói os seus também. Só use se estiver perdendo o campo.', -1];
     if (textHas(c, /destroy all spell (and|or) trap cards|destroy all spell\/trap/i)) {
       const hitsMine = !textHas(c, /your opponent controls/i);
-      const mine = mySet; // as que você ainda vai baixar não contam: ative antes
+      const mine = mySet + myUp; // as que você ainda vai baixar não contam: ative antes
       if (!oppST) return ['Ele não tem magia/armadilha. Guarde.', -1];
-      if (locks(st).oppTargets.some((x) => x.z === 's') && (!hitsMine || mySet < oppST)) return [`Destrói ${oppST} carta(s) dele, incluindo a que trava o seu jogo (${esc(card(locks(st).oppTargets.find((x) => x.z === 's').code).name)}). Ative <b>antes</b> de baixar as suas.`, 3];
+      if (locks(st).oppTargets.some((x) => x.z === 's') && (!hitsMine || mine < oppST)) return [`Destrói ${oppST} carta(s) dele, incluindo a que trava o seu jogo (${esc(card(locks(st).oppTargets.find((x) => x.z === 's').code).name)}). Ative <b>antes</b> de baixar as suas.`, 3];
       if (hitsMine && oppST <= 1) return [`Só ${oppST} carta dele: não vale gastar.${ctx.hasSingleST ? ' Use o Tufão nela e guarde esta.' : ' Guarde pra quando ele tiver 2 ou mais.'}`, -1];
       if (hitsMine && mine >= oppST) return [`Destruiria ${mine} carta(s) sua(s) e só ${oppST} dele. Não vale agora.`, -1];
-      return [`Destrói ${oppST} carta(s) dele${hitsMine && mySet ? ` (e ${mySet} sua(s))` : ''}. Ative <b>antes</b> de baixar suas armadilhas.`, 3];
+      return [`Destrói ${oppST} carta(s) dele${hitsMine && mine ? ` (e ${mine} sua(s))` : ''}. Ative <b>antes</b> de baixar suas armadilhas.`, 3];
     }
     if (textHas(c, /destroy 1 spell (or|and) trap|destroy 1 spell\/trap|spell\/trap (card )?on the field; destroy/i)) {
       const L = locks(st);
@@ -952,10 +1162,13 @@
     }
     if (textHas(c, /(take|gain) control/i)) {
       const best = op.monsters.filter((m) => m && m.known).sort((a, b) => b.atk - a.atk)[0];
+      const pr = S.prompt || {};
+      if (best && isSpell(c) && pr.type === MSG.SEL_IDLE && !bpLeft() && !(pr.summons || []).some((x) => (card(x.code).level || 0) >= 5) && !(me.hand || []).some((h) => isMonster(card(h.code)) && (card(h.code).level || 0) >= 5) && ![...me.monsters.filter(Boolean), ...(me.hand || [])].some((x) => isTuner(x.code))) return ['Sem batalha neste turno e sem tributo pra fazer com ele: guarde.', -1];
       return best ? [`Pegue <b>${esc(card(best.code).name)}</b> (${best.atk}) pra atacar ou usar de tributo.`, 2] : ['Sem monstro bom dele pra pegar.', -1];
     }
     if (textHas(c, /special summon .*(from|in) (either|your|a) (graveyard|gy)\b/i)) return gy.length ? [`Melhor alvo no cemitério: <b>${esc(gy[0].name)}</b> (${gy[0].atk}).`, gy[0].atk >= 1800 ? 2 : 1] : ['Cemitério sem monstro bom.', -1];
     if (textHas(c, /face-down defen[cs]e position/i) && isSpell(c)) return ['Melhor em resposta: no turno dele ou quando ele atacar.', 0];
+    if (equipInfo(c.code)) return [bpLeft() ? '' : 'Sem batalha neste turno: guarde pro próximo.', 0]; // com batalha, quem decide é o plano do turno
     if (isSpell(c) && c.type & TYPE.EQUIP) return bpLeft() ? ['Equipe no monstro que vai atacar.', 1] : ['Sem batalha neste turno: guarde pro próximo.', 0];
     // monstro que se equipa a outro monstro dando bônus de ATK (ex.: Armory Arm)
     {
@@ -1008,7 +1221,13 @@
   // ---------- helpers de batalha / sincro / bomba de ATK ----------
   const isTuner = (code) => (Number((S.byCode.get(Number(code)) || {}).type) & TYPE.TUNER) !== 0;
   const inArche = (code, arche) => !!arche && card(code).nameEn.includes(arche);
-  const piercing = (code) => /piercing|defense position monster whose def is lower than (?:the )?atk of this card, inflict the difference/i.test(card(code).textEn || '');
+  const _pierce = new Map();
+  const piercing = (code) => {
+    if (_pierce.has(code)) return _pierce.get(code);
+    const r = /piercing|defense position monster whose def is lower than (?:the )?atk of this card, inflict the difference/i.test(card(code).textEn || '');
+    if (S.byCode.size) _pierce.set(code, r);
+    return r;
+  };
 
   // o que um monstro dele faz em batalha, lido do texto da carta
   const _thr = new Map();
@@ -1511,6 +1730,10 @@
     const me = st.players[S.me], op = st.players[opp()];
     const opMons = op.monsters.filter(Boolean);
     if (burnDeck(st)) { const b = burnInfo(c); if (b.defTokens) return [3, 'armada pro fim do turno dele (4 escudos) ou pra segurar ataque direto.']; if (b.reflect || b.swap || (b.stall && !b.any)) return [3, 'armada pro ataque dele.']; if (b.any || b.draw) return [3, 'armada pra corrente: use no turno dele, respondendo a uma jogada dele.']; }
+    if (/negate all (?:other )?trap (?:card )?effects on the field/i.test(t)) {
+      const mineT = [...me.spells.filter((x) => x && x.code).map((x) => x.code), ...(me.hand || []).map((h) => h.code)].filter((x) => x !== c.code && isTrap(card(x))).length;
+      return mineT >= 2 ? [1, `desligaria também as suas ${mineT} armadilhas.`] : [4, 'no próximo turno, ative antes de atacar: as armadilhas dele param de funcionar.'];
+    }
     if (/negate the (summon|activation)|negate the summon or activation/i.test(t)) return [5, 'nega a jogada grande dele (invocação forte ou Tempestade).'];
     if (/when (your opponent|a monster|an opponent'?s monster).{0,40}(normal|special|flip)?.{0,20}summon/i.test(t)) return [4, 'pega o próximo monstro que ele invocar.'];
     if (/declares an attack/i.test(t)) return opMons.length ? [4, 'pega o ataque dele no próximo turno.'] : [3, 'pega o primeiro ataque dele.'];
@@ -1534,7 +1757,7 @@
     if (/equipped monster cannot (declare an )?attack/i.test(t)) k.equipNoAtk = true;
     if ((m = t.match(/level (\d+) or (higher|more) monsters? cannot (declare an )?attack/i))) k.lvCap = +m[1];
     if (/your opponent'?s? monsters? cannot (declare an )?attack|your opponent cannot (declare an )?attack|neither player can (declare an )?attack/i.test(t)) k.noAttack = true;
-    if (/trap cards?,? and their effects on the field,? cannot be activated|trap cards cannot be activated/i.test(t)) k.trapLock = true;
+    if (/trap cards?,? and their effects on the field,? cannot be activated|trap cards cannot be activated|negate all (?:other )?trap (?:card )?effects on the field/i.test(t)) k.trapLock = true;
     if (/(sent to the (gy|graveyard)).{0,40}banish(ed)? (it )?instead|banish it instead/i.test(t)) k.gyBanish = true;
     if (/gains? \d+ ATK for each|equip/i.test(t) && /^.{0,20}(equip|the equipped)/i.test(t)) k.boost = true;
     if (/inflict \d+ damage|inflict damage to your opponent equal to \d/i.test(t) && /once per turn|each|standby/i.test(t)) k.burn = true;
@@ -1596,8 +1819,13 @@
     const t = c.textEn || '';
     const me = st.players[S.me], op = st.players[opp()];
     const opCards = op.monsters.filter(Boolean).length + op.spells.filter(Boolean).length;
+    const ei = equipInfo(c.code);
+    if (ei) { // equipamento: vale o ATK que daria agora, contando ele e pelo menos 1 monstro
+      const cnt = { spells: [...me.spells.filter(Boolean), 1], monsters: me.monsters.some((m) => m && m.faceup) ? me.monsters : [{ faceup: true }] };
+      return 1300 + equipPlus(ei, cnt) - (ei.banishes ? 200 : 0);
+    }
     if (isMonster(c)) {
-      let v = (c.atk || 0) + (Object.keys(lockKind(c.code)).length ? 800 : 0);
+      let v = (c.atk < 0 ? 1800 : c.atk || 0) + (Object.keys(lockKind(c.code)).length ? 800 : 0);
       if (c.level >= 7 && !/without tributing|special summon this card/i.test(t)) v -= 900; // difícil de pôr em campo
       if (/special summon this card .{0,40}(from your hand|from your graveyard)/i.test(t)) v += 300;
       return v;
@@ -1693,22 +1921,28 @@
   const monValue = (m) => (m.atk || 0) + (/when this card destroys .* by battle/i.test(card(m.code).textEn) ? 300 : 0) + (piercing(m.code) ? 150 : 0)
     - (/token/i.test(card(m.code).nameEn) ? 600 : 0) - (m.faceup === false ? 100 : 0) - (graveEffect(card(m.code)) ? 400 : 0);
   // simula a batalha: atacantes [{atk, code}] contra o campo público dele
-  function simBattle(attackers, op) {
-    const pool = attackers.slice().sort((a, b) => a.atk - b.atk);
+  // est: supõe DEF 1800 nos virados dele (só pra decidir equipamento)
+  function simBattle(attackers, op, est) {
+    const pool = attackSlots(attackers).sort((a, b) => a.atk - b.atk);
     const targets = op.monsters.filter(Boolean);
     let dmg = 0, kills = 0, cleared = true;
     for (const t of targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def))) {
       const th = threatInfo(t.code);
       if (th.reflect || th.noBattle) { cleared = false; continue; }
       const need = t.atkPos ? t.atk : t.def;
-      const i = pool.findIndex((a) => a.atk > need);
+      const i = pickAttacker(pool, t, need);
       if (i < 0) { cleared = false; continue; }
       const a = pool.splice(i, 1)[0];
       kills++;
-      if (t.atkPos) dmg += a.atk - t.atk; else if (piercing(a.code)) dmg += a.atk - t.def;
+      if (!t.atkPos && a.again.left) { a.again.left = 0; pool.push({ ...a }); }
+      if (t.atkPos) dmg += a.atk - t.atk; else if (a.pierce) dmg += a.atk - t.def;
     }
     const hidden = targets.filter((t) => !t.known).length;
-    for (let h = 0; h < hidden; h++) { cleared = false; if (pool.length) pool.shift(); }
+    for (let h = 0; h < hidden; h++) {
+      const i = est ? pickAttacker(pool, { atkPos: false, def: 1800 }, 1800) : -1;
+      if (i >= 0) { const a = pool.splice(i, 1)[0]; kills++; if (a.again.left) { a.again.left = 0; pool.push({ ...a }); } continue; }
+      cleared = false; if (pool.length) pool.shift();
+    }
     if (cleared) dmg += pool.reduce((s, a) => s + a.atk, 0);
     return { dmg, kills };
   }
@@ -1736,6 +1970,7 @@
       })),
     };
     const meP = proj.players[meI], opP = proj.players[opI];
+    for (const m of meP.monsters) if (m) { m.eqs = m.eqs ? m.eqs.slice() : equipsOn(st, m.seq); m.eqNow = plusOf(m, meP); }
     const addMon = (P, code, atk, def, lv) => {
       const c = card(code);
       const empty = P.monsters.findIndex((x) => !x);
@@ -1752,6 +1987,8 @@
       // efeito de entrada que tira o monstro mais forte dele (Caius, Raiza…)
       if (s.proj && s.proj.rmOppBest) { const big = opP.monsters.filter((x) => x && x.known).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0]; if (big) opP.monsters[opP.monsters.indexOf(big)] = null; }
       if (!s) continue;
+      if (s.proj && s.proj.toAtk != null) { const m = meP.monsters.find((x) => x && x.seq === s.proj.toAtk); if (m) { m.faceup = true; m.atkPos = true; } continue; }
+      if (s.kind === 'baixar' && s.code && !isMonster(card(s.code))) { const i = [0, 1, 2, 3, 4].find((k) => !meP.spells[k]); if (i != null) meP.spells[i] = { seq: i, faceup: false, known: true, code: s.code }; continue; }
       if (s.kind === 'defesa' && s.code) {
         const m = meP.monsters.find((x) => x && x.code === s.code && x.faceup && x.atkPos);
         if (m) m.atkPos = false;
@@ -1819,7 +2056,13 @@
       // devolver ou destruir todas as magias/armadilhas
       if (/return all spell and trap cards on the field to the hand|destroy all spell (and|or) trap cards|destroy all spell\/trap/i.test(t)) {
         opP.spells = opP.spells.map(() => null);
-        if (!/your opponent controls/i.test(t)) meP.spells = meP.spells.map(() => null);
+        if (!/your opponent controls/i.test(t)) {
+          if (wipesST(c) === 'return') proj.returned = [...(proj.returned || []), ...meP.spells.filter((x) => x && x.code).map((x) => x.code)];
+          meP.spells = meP.spells.map(() => null);
+          // equipamento saiu: o monstro perde o bônus (e some junto se for do tipo Big Bang Shot)
+          meP.monsters = meP.monsters.map((m) => (m && (m.eqs || []).some((e) => (equipInfo(e) || {}).banishes) ? null : m));
+          for (const m of meP.monsters) if (m) { m.atk = Math.max(0, (m.atk || 0) - (m.eqNow || 0)); m.eqs = []; m.eqNow = 0; }
+        }
         continue;
       }
       // destruir 1 magia/armadilha
@@ -1918,6 +2161,7 @@
         }
       }
     }
+    syncEquips(meP);
     return proj;
   }
 
@@ -1935,14 +2179,20 @@
     const P = st && S.me != null ? st.players[S.me] : null;
     if (!P) return null;
     const isOpt = (s) => s && !s.setup && (s.kind === 'especial' || s.kind === 'invocar' || s.combo3b
+      || (s.proj && s.proj.toAtk != null && s.silent) || s.searchEquip
       || (s.kind === 'ativar' && s.code && (isBoardAct(card(s.code)) || (s.use || []).some((u) => u.role === 'especial'))));
     // passo de combo já montado (setup) manda: a versão solta da mesma carta sai do planejador
     const setupCodes = new Set(out.filter((s) => s && s.setup && (s.kind === 'especial' || s.kind === 'invocar')).map((s) => s.code));
     const optIdx = [];
     out.forEach((s, i) => { if (isOpt(s) && !setupCodes.has(s.code)) optIdx.push(i); });
-    if (!optIdx.length) return null;
+    const anyEquip = equipAvail(st, [], null).length > 0;
+    if (!optIdx.length && !anyEquip) return null;
     // se houver mais de 6 ações candidatas, mantém as 6 principais no planejador (2^6 = 64)
-    const activeIdx = optIdx.length > 6 ? optIdx.slice(0, 6) : optIdx;
+    // as alternativas silenciosas (outra Normal Summon, virar pra ataque) entram à parte: quase todas se excluem
+    const loud = optIdx.filter((i) => !out[i].silent).slice(0, 6);
+    const quiet = optIdx.filter((i) => out[i].silent).slice(0, 7);
+    const activeIdx = [...loud, ...quiet].sort((a, b) => a - b);
+    const maxCombos = quiet.length ? 400 : 64;
     const optSet = new Set(activeIdx);
 
     // pool de cópias disponíveis (descontando passos fixos de ativação/descarte que sempre ficam, ex.: Allure)
@@ -1958,7 +2208,8 @@
         for (const u of s.use || []) baseTaken[u.zone].set(u.code, (baseTaken[u.zone].get(u.code) || 0) + 1);
       }
     }
-    const fixedBoard = out.filter((s, i) => !optSet.has(i) && (s.kind === 'defesa' || (s.kind === 'ativar' && s.code) || (s.setup && (s.kind === 'especial' || s.kind === 'invocar'))));
+    // com equipamento na mão, mudar pra defesa só vale se o plano não usar o monstro pra atacar
+    const fixedBoard = out.filter((s, i) => !optSet.has(i) && ((s.kind === 'defesa' && !anyEquip) || (s.kind === 'virar' && s.proj && s.proj.toAtk != null) || (s.kind === 'ativar' && s.code) || (s.setup && (s.kind === 'especial' || s.kind === 'invocar'))));
     const fixedNS = fixedBoard.some((s) => s.kind === 'invocar' || s.isNS);
     const freeAfter = out.filter((s, i) => !optSet.has(i) && s.kind === 'depois' && s.code);
 
@@ -1982,7 +2233,7 @@
     const cur = [];
     const taken = { hand: new Map(baseTaken.hand), field: new Map(baseTaken.field) };
     const dfs = (pos, nsUsed) => {
-      if (combos.length >= 64) return;
+      if (combos.length >= maxCombos) return;
       if (pos === activeIdx.length) { combos.push(cur.slice()); return; }
       const idx = activeIdx[pos];
       const s = out[idx];
@@ -2021,11 +2272,12 @@
     };
     dfs(0, 0);
 
-    const riskyBackrow = (st.players[opp()].spells || []).some((x) => x && !x.faceup);
+    const riskyBackrow = !locks(st).trapLock && (st.players[opp()].spells || []).some((x) => x && !x.faceup);
     const better = (a, b) => {
       if (!b) return true;
       if (a.lethal !== b.lethal) return a.lethal > b.lethal;
       if (a.lethal) {
+        if (riskyBackrow && a.oppSet !== b.oppSet) return a.oppSet < b.oppSet; // limpar as baixadas antes do letal
         // com carta baixada dele, letal sem folga é arriscado: prefere mais dano antes de economizar
         if (riskyBackrow && a.dmg !== b.dmg) return a.dmg > b.dmg;
         if (a.spent !== b.spent) return a.spent < b.spent;
@@ -2033,6 +2285,7 @@
         return a.myAtk > b.myAtk;
       }
       if (a.dmg !== b.dmg) return a.dmg > b.dmg;
+      if (a.soft !== b.soft) return a.soft > b.soft;
       if (a.oppLeft !== b.oppLeft) return a.oppLeft < b.oppLeft;
       if (a.spent !== b.spent) return a.spent < b.spent;
       if (a.myMons !== b.myMons) return a.myMons > b.myMons;
@@ -2045,24 +2298,39 @@
       const comboSteps = idxs.map((i) => out[i]);
       if (fixedNS && comboSteps.some((s) => s.kind === 'invocar' || s.isNS)) continue;
       const hasNS = fixedNS || comboSteps.some((s) => s.kind === 'invocar' || s.isNS);
-      const steps = [...fixedBoard, ...comboSteps, ...(hasNS ? freeAfter : [])];
-      const proj = projectState(st, steps);
+      const quietNS = comboSteps.some((s) => s.silent && (s.kind === 'invocar' || s.isNS)) || comboSteps.some((s) => s.searchEquip);
+      const steps = [...fixedBoard, ...comboSteps, ...(hasNS && !quietNS ? freeAfter : [])];
+      let proj = projectState(st, steps);
+      if (anyEquip || comboSteps.some((s) => s.searchEquip)) {
+        const sets = out.filter((s, i) => !optSet.has(i) && s.kind === 'baixar' && s.code && !isMonster(card(s.code))).slice(0, freeST(proj.players[S.me]));
+        if (sets.length && !comboSteps.some((s) => wipesST(card(s.code)))) proj = Object.assign(projectState(proj, sets), { returned: proj.returned });
+      }
+      const oppSet = proj.players[opp()].spells.filter((x) => x && !x.faceup).length;
+      const avail = anyEquip || proj.returned || comboSteps.some((s) => s.searchEquip) ? equipAvail(st, steps, proj) : [];
+      const eqp = bestEquipPlay(proj, avail, riskyBackrow && oppSet > 0);
+      if (eqp) proj = withEquips(proj, eqp.list, eqp.seq);
+      // monstro fraco que só presta equipado não entra pelado em campo; buscar equipamento só se for usar
+      if (comboSteps.some((s) => s.frail && !(eqp && eqp.mcode === s.frail))) continue;
+      if (comboSteps.some((s) => s.searchEquip) && !(eqp && eqp.list.some((e) => e.search))) continue;
       const L2 = locks(proj);
       const projMons = proj.players[S.me].monsters.filter(Boolean);
       const atk = projMons.filter((m) => m.atkPos && m.faceup && !m.cantAttack && canAttackUnder(L2, m))
         .map((m) => ({ code: m.code, sequence: m.seq, c: card(m.code), atk: m.atk }));
       const oppProjBest = proj.players[opp()].monsters.filter((m) => m && m.known && m.faceup).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
-      const boostedOnly = chosen && chosen.boost && !fieldBeater && oppProjBest && comboSteps.some((s) => s.kind === 'invocar' && s.code === chosen.c.code);
+      const boostedOnly = chosen && chosen.boost && !eqp && !fieldBeater && oppProjBest && comboSteps.some((s) => s.kind === 'invocar' && s.code === chosen.c.code);
       const rawPlan = boostedOnly ? null : planBattle(proj, atk);
       const plan = boostedOnly ? [step('atacar', 0, `Ataque <b>${esc(card(oppProjBest.code).name)}</b> com o monstro turbinado.`)] : rawPlan.filter((x) => x.kind !== 'aviso' || /Não ataque/.test(x.html));
       const stStats = boostedOnly ? { lethal: 0, dmg: Math.max(0, (chosen.atk || 0) - (oppProjBest.atk || 0)), killed: 1 } : (rawPlan.stats || { lethal: 0, dmg: 0, killed: 0 });
       const oppMonsNow = proj.players[opp()].monsters.filter(Boolean).length;
       const oppSpellsNow = proj.players[opp()].spells.filter(Boolean).length;
       const oppLeft = Math.max(0, oppMonsNow - stStats.killed) + oppSpellsNow;
-      const spent = comboSteps.reduce((sum, s) => sum + stepCost(s), 0);
+      if (!stStats.lethal && comboSteps.some((s) => s.lethalOnly)) continue;
+      // Normal Summon alternativa só entra se render algo na batalha; senão é melhor baixar
+      if (!stStats.dmg && !stStats.killed && !stStats.soft && comboSteps.some((s) => s.silent && (s.kind === 'invocar' || (s.proj && s.proj.toAtk != null)))) continue;
+      const spent = comboSteps.reduce((sum, s) => sum + stepCost(s), 0) + (eqp ? eqp.list.length : 0);
       const myMons = projMons.filter((m) => !(card(m.code).type & TYPE.TOKEN)).length; // ficha não conta como monstro de verdade
       const myAtk = projMons.reduce((sum, m) => sum + (m.atk || 0), 0);
-      const ev = { idxs, set: new Set(idxs), lethal: stStats.lethal, dmg: stStats.dmg, oppLeft, spent, myMons, myAtk, plan, proj, hasNS };
+      const ev = { idxs, set: new Set(idxs), lethal: stStats.lethal, dmg: stStats.dmg, soft: stStats.soft || 0, oppLeft, spent, myMons, myAtk, plan, proj, hasNS, oppSet, eqp, avail, quietNS };
       if (better(ev, best)) best = ev;
       for (const i of idxs) if (better(ev, bestWith.get(i))) bestWith.set(i, ev);
     }
@@ -2076,6 +2344,7 @@
       const s = out[idx];
       const nm = esc(card(s.code).name);
       const bw = bestWith.get(idx);
+      if (s.searchEquip && !bw) return `<b>${nm}</b>: segure. Um equipamento a mais não resolve a batalha deste turno, e usar ela gasta sua Normal Summon.`;
       if (!bw) return `<b>${nm}</b>: ficou fora do plano deste turno (usa carta ou Normal Summon já ocupada no plano escolhido).`;
       if (best.lethal && !bw.lethal) return `<b>${nm}</b>: ficou fora do plano deste turno (sem ela fecha letal; com ela não).`;
       if (best.lethal && bw.lethal) return `<b>${nm}</b>: ficou fora do plano deste turno (já fecha letal sem gastar ela).`;
@@ -2089,7 +2358,13 @@
     for (let i = 0; i < out.length; i++) {
       const s = out[i];
       if (!optSet.has(i)) {
-        if (s.kind === 'depois' && s.code && !best.hasNS) continue;
+        if (s.kind === 'depois' && s.code && (!best.hasNS || best.quietNS)) continue;
+        if (s.silent) continue;
+        // o plano já usa a Normal Summon: não manda baixar monstro junto
+        if (s.kind === 'baixar' && s.isNS && best.hasNS && !fixedNS) continue;
+        // o plano ataca com ele: não manda pra defesa
+        if (s.kind === 'defesa' && anyEquip && best.plan.some((x) => (x.kind === 'atacar' && x.code === s.code) || (x.who || []).includes(s.code))) continue;
+        if (s.kind === 'info' && out.some((x, k) => best.set.has(k) && x.lethalOnly && x.code === s.code)) continue;
         // opção que não coube nos 6 testados: não mostra como jogada solta (contradiria o plano)
         if (optIdx.includes(i)) { if (!s.alt) next.push(step('info', s.code, `<b>${esc(card(s.code).name)}</b>: opção a mais; o plano acima já resolve o turno sem ela.`)); continue; }
         next.push(s);
@@ -2100,10 +2375,14 @@
         const chosenStep = s.alt ? step(s.kind, s.code, s.html.replace(/^Ou /, 'Sincro: '), { ...s, alt: false }) : s;
         next.push(chosenStep);
       } else {
-        if (combo3bUsed.has(s.code)) continue;
+        if (combo3bUsed.has(s.code) || s.silent) continue;
         next.push(step('info', s.code, whyOut(i)));
       }
     }
+    // limpar as baixadas dele vem antes de pôr monstro ou equipamento em campo
+    const wi = next.findIndex((x) => x.kind === 'ativar' && x.code && wipesST(card(x.code)));
+    if (wi > 0) next.unshift(next.splice(wi, 1)[0]);
+    next.push(...equipSteps(st, best));
     const attacks = best.plan.some((x) => x.kind === 'atacar' || x.kind === 'letal');
     next.push(step('depois', 0, attacks ? 'Depois vá pra Batalha:' : 'Não tem ataque bom neste turno: termine o turno sem atacar.'));
     best.plan.slice(0, 5).forEach((x) => next.push(x));
@@ -2112,6 +2391,30 @@
     return next.filter((x) => !(x.kind === 'info' && x.code && usedCodes.has(x.code) && /ficou fora do plano|opção a mais/.test(x.html || '')));
   }
 
+  // passos de equipar: em quem, quanto fica e o que segurar
+  function equipSteps(st, best) {
+    const out = [], P = st.players[S.me];
+    const used = best.eqp ? best.eqp.list : [];
+    if (best.eqp) {
+      const m = best.proj.players[S.me].monsters.find((x) => x && x.seq === best.eqp.seq);
+      const nm = esc(card(best.eqp.mcode).name), ma = multiAtk(best.eqp.mcode);
+      const n = ma.n + ma.perEquip * (m.eqs || []).length;
+      const here = P.monsters.some((x) => x && x.faceup && x.seq === m.seq && x.code === m.code);
+      const groups = [];
+      for (const e of used) { const g = !e.search && groups.find((x) => x.e.code === e.code && !x.e.search); if (g) g.k++; else groups.push({ e, k: 1 }); }
+      groups.forEach(({ e, k }, i) => {
+        const ei = equipInfo(e.code), last = i === groups.length - 1;
+        const now = here && !e.search && !best.quietNS && !best.hasNS && ((S.prompt || {}).activates || []).some((a) => a.code === e.code);
+        out.push(step(now ? 'ativar' : 'depois', e.code, `<b>${esc(card(e.code).name)}</b>${e.search ? ' (a que você buscar)' : k > 1 ? ` (as ${k} cópias)` : ''}: equipe em <b>${nm}</b>${ma.perEquip ? ' (cada equipamento dá +1 ataque)' : ''}.${last ? ` Ele fica com <b>${m.atk}</b> de ATK${n > 1 ? ` e <b>${n} ataques</b>` : ''}.` : ''}${ei.banishes ? ' Cuidado: se ela sair do campo, o monstro é banido.' : ''}`, { use: e.from === 'hand' && !e.search && (P.hand || []).some((h) => h.code === e.code) ? Array.from({ length: k }, () => use(e.code, 'ativar', 'hand')) : [], fromSZ: e.from === 'szone', proj: { equipTarget: m.seq } }));
+      });
+    }
+    const left = (best.avail || []).filter((e) => !used.includes(e) && !e.search);
+    for (const code of new Set(left.map((e) => e.code))) {
+      const inHand = (P.hand || []).some((h) => h.code === code);
+      if (inHand) out.push(step('guardar', code, `<b>${esc(card(code).name)}</b>: segure. ${best.lethal ? 'O ataque já fecha o jogo sem ela.' : 'Ela não muda a batalha deste turno o bastante, e se destruírem o monstro você perde as duas.'}`));
+    }
+    return out;
+  }
   function pumpInfo(c) {
     const m = (c.textEn || '').match(/gains? ATK equal to the total ATK of all "([^"]+)" monsters/i);
     return m ? { arche: m[1], solo: /other than the targeted monster cannot attack|monsters other than/i.test(c.textEn) } : null;
@@ -2221,6 +2524,53 @@
     return { score: atk + bonus - lost * 0.4, why };
   }
 
+  // busca, compra ou outro ganho ao ser Normal Summon: vale entrar virado pra cima mesmo sem batalha
+  const entryGain = (c) => /when this card is (?:normal |flip |special )?(?:or (?:normal|flip|special) )?summoned|when you normal summon this card|if this card is (?:normal )?summoned/i.test(c.textEn || '');
+  const freePartner = (x, hand) => hand.some((h) => { const f = freeSummonAfter(h.c); return f && h.code !== x.c.code && inArche(x.c.code, f.arche) && x.c.nameEn !== f.except; });
+  function defSet(p, hand, spent, chosen) {
+    return (p.monster_sets || []).map((s) => ({ c: card(s.code), h: hand[s.sequence] && hand[s.sequence].code === s.code ? hand[s.sequence] : null }))
+      .filter((x) => isMonster(x.c) && x.c.level <= 4 && !isHandTrapOnly(x.c) && !handEffect(x.c) && !isAttackBanishDraw(x.c) && !spent.includes(x.c.code) && !(/tuner/i.test(x.c.textEn || '') && x.c.def < 1000))
+      .map((x) => ({ ...x, def: (x.h && x.h.def) ?? x.c.def ?? 0, flip: (Number(x.c.type) & TYPE.FLIP) !== 0, floats: /when this card is destroyed by battle.{0,60}special summon|(?:sent|goes) from the field to the (?:gy|graveyard).{0,40}add 1/i.test(x.c.textEn || '') }))
+      .filter((x) => x.flip || x.floats || x.def > (chosen.atk || 0) || (x.c.code === chosen.c.code && (chosen.atk || 0) < 1500))
+      .sort((a, b) => ((b.flip ? 2500 : 0) + (b.floats ? 2000 : 0) + b.def) - ((a.flip ? 2500 : 0) + (a.floats ? 2000 : 0) + a.def))[0] || null;
+  }
+  // atira escolhas extras pro planejador: Normal Summon que ataca mais vezes ou traz outro da mão, voltar pra ataque, limpar antes do letal
+  function quietOptions(st, p, out, sums, hand, chosen, acts) {
+    if (!p.to_bp) return;
+    const me = st.players[S.me], op = st.players[opp()];
+    const eqs = hand.filter((h) => equipInfo(h.code)).length + (p.activates || []).filter((a) => a.location === LOC.SZONE && equipInfo(a.code)).length;
+    const plain = sums.filter((x) => !x.trib.length && x.lv <= 4);
+    const seen = new Set();
+    const opts = [];
+    for (const x of plain) {
+      if (seen.has(x.c.code)) continue;
+      seen.add(x.c.code);
+      const f = nsFromHand(x.c), ma = multiAtk(x.c.code);
+      if (f) {
+        const rest = hand.map((h) => h.code); rest.splice(rest.indexOf(x.c.code), 1);
+        for (const y of bestPartner(f, rest, st).filter((y) => !isHandTrapOnly(y)).slice(0, 3)) {
+          const frail = (y.atk || 0) < 1000 ? y.code : 0;
+          opts.push({ v: x.atk + strikeValue(y, st, true), s: step('invocar', x.c.code, `<b>${esc(x.c.name)}</b> (${x.atk}): invoque e use o efeito pra trazer <b>${esc(y.name)}</b> (${y.atk}) da mão. São 2 monstros por uma Normal Summon.`, { silent: true, frail, use: [use(x.c.code, 'invocar', 'hand'), use(y.code, 'especial', 'hand')], proj: { summons: [{ code: x.c.code, atk: x.atk }, { code: y.code, atk: y.atk || 0 }] } }) });
+        }
+      }
+      if ((ma.special || eqs) && !(Number(x.c.type) & TYPE.FLIP) && !(chosen && chosen.c.code === x.c.code && !ma.special)) {
+        opts.push({ v: strikeValue(x.c, st, true), s: step('invocar', x.c.code, `<b>${esc(x.c.name)}</b> (${x.atk})${ma.n > 1 ? `: ataca ${ma.n} vezes por turno` : ma.perEquip ? ': ganha 1 ataque a mais por equipamento nele' : ma.defAgain ? ': ao atacar monstro em defesa, causa o que passar da DEF e ataca de novo' : ''}.`, { silent: true, frail: (x.atk || 0) < 1000 ? x.c.code : 0, use: [use(x.c.code, 'invocar', 'hand')] }) });
+      }
+    }
+    opts.sort((a, b) => b.v - a.v).slice(0, 5).forEach((o) => out.push(o.s));
+    // monstro forte que ficou em defesa volta pra ataque
+    for (const pc of p.pos_changes || []) {
+      const m = me.monsters[pc.sequence];
+      if (!m || !m.faceup || m.atkPos || m.code !== pc.code || threatInfo(m.code).noBattle && (m.atk || 0) < 1500) continue;
+      if ((m.atk || 0) < 1400 && !(eqs && (m.atk || 0) > 0)) continue;
+      out.push(step('virar', m.code, `Mude <b>${esc(card(m.code).name)}</b> (${m.atk}) pra <b>ataque</b>: neste turno ele ataca.`, { silent: true, frail: (m.atk || 0) < 1400 ? m.code : 0, use: [use(m.code, 'posicao', 'field')], proj: { toAtk: m.seq } }));
+    }
+    // Tempestade/Ciclone que não valeria por 1 carta só: vale se for pra garantir o letal
+    const fd = op.spells.filter((x) => x && !x.faceup).length;
+    if (fd && !locks(st).trapLock) for (const x of acts.filter((y) => y.adv[1] < 1 && isSpell(y.c) && wipesST(y.c))) {
+      out.unshift(step('ativar', x.c.code, `<b>${esc(x.c.name)}</b>: use primeiro. Tira ${fd > 1 ? `as ${fd} cartas baixadas` : 'a carta baixada'} dele, e aí o ataque deste turno fecha o jogo.`, { silent: true, lethalOnly: true, use: (me.hand || []).some((h) => h.code === x.c.code) ? [use(x.c.code, 'ativar', 'hand')] : [], fromSZ: x.a.location === LOC.SZONE }));
+    }
+  }
   function adviceIdle(st, p) {
     const out = [];
     const me = st.players[S.me], op = st.players[opp()];
@@ -2252,7 +2602,7 @@
     const fieldBeater = oppBest && [...myMons.filter((m) => m.faceup && m.atkPos), ...handSp].filter((m) => m.atk > oppBest.atk).sort((a, b) => b.atk - a.atk)[0];
     if (!chosen && fieldBeater) {
       const x = sums.filter((y) => !y.trib.length).sort((a, b) => b.atk - a.atk)[0];
-      if (x) chosen = { ...x, boost: `seu <b>${esc(card(fieldBeater.code).name)}</b> (${fieldBeater.atk}) já passa ele; este entra pra atacar também` };
+      if (x) chosen = { ...x, boost: `seu <b>${esc(card(fieldBeater.code).name)}</b> (${fieldBeater.atk}) já passa ele${p.to_bp ? '; este entra pra atacar também' : ''}` };
     }
     // nada passa no ATK puro: vê se passa com bônus (efeito tipo Sirocco no campo, Kalut na mão)
     if (!chosen && oppBest) {
@@ -2327,7 +2677,13 @@
         }
         continue;
       }
-      if (flipEff || !oppBest || m.atk > oppBest.atk) out.push(step('virar', c.code, `<b>${esc(c.name)}</b> (${m.atk}) está virado pra baixo: vire ele (Invocação-Virar)${flipEff ? ', ativa o efeito de virar' : ''}. Não gasta sua Normal Summon.`, { use: [use(c.code, 'posicao', 'field')] }));
+      const weakFD = !flipEff && (m.atk || 0) < 1000 && !(!oppAny && (m.atk || 0) >= op.lp) && !(isTuner(c.code) || myMons.some((x) => x !== m && isTuner(x.code)));
+      if (weakFD) {
+        if (hand.some((h) => equipInfo(h.code)) && p.to_bp && multiAtk(c.code).special) out.push(step('virar', c.code, `<b>${esc(c.name)}</b> (${m.atk}): vire ele (Invocação-Virar), ele vai receber equipamento. Não gasta sua Normal Summon.`, { silent: true, frail: c.code, use: [use(c.code, 'posicao', 'field')], proj: { toAtk: m.seq } }));
+        else out.push(step('info', c.code, `<b>${esc(c.name)}</b> tem só ${m.atk} de ATK: deixe virado, segurando em defesa.`));
+        continue;
+      }
+      if (flipEff || !oppBest || m.atk > oppBest.atk) out.push(step('virar', c.code,  `<b>${esc(c.name)}</b> (${m.atk}) está virado pra baixo: vire ele (Invocação-Virar)${flipEff ? ', ativa o efeito de virar' : ''}. Não gasta sua Normal Summon.`, { use: [use(c.code, 'posicao', 'field')], ...(flipEff ? {} : { proj: { toAtk: m.seq } }) }));
       else out.push(step('info', c.code, `<b>${esc(c.name)}</b> (${m.atk}) virado não passa ${esc(card(oppBest.code).name)} (${oppBest.atk}). Deixe em defesa.`));
     }
     // 3) invocações especiais: da mão/cemitério e Sincro com plano
@@ -2504,6 +2860,11 @@
       chosen = null; // a Normal Summon é a do combo
       const { x, y, z, rm, from } = line;
       out.push(step('invocar', x.c.code, `Combo: invoque <b>${esc(x.c.name)}</b>${from === 'gy' ? `, ative <b>${esc(y.name)}</b> que já está no cemitério` : ` e use o efeito pra mandar <b>${esc(y.name)}</b> do deck pro cemitério. Ative ${esc(y.name)} no cemitério`}${/place (?:1|one) card from your hand/i.test(y.textEn) ? ' (devolve 1 carta da mão pro topo do deck)' : ''} e faça Sincro de <b>${esc(z.c.name)}</b> (${z.c.atk}) com os dois.${rm && rm[1] > 0 ? ` Depois o efeito dele: ${rm[0]}` : oppBest ? ` Ele passa ${esc(card(oppBest.code).name)} (${oppBest.atk}).` : ''}`, { use: [use(x.c.code, 'invocar', 'hand')], proj: { summon: { code: z.e, atk: z.c.atk || 0, level: z.lv || 0 } } }));
+    } else if (chosen && !p.to_bp && !chosen.trib.length && (chosen.atk || 0) < 1900 && !nsRevive && !freePartner(chosen, hand) && !entryGain(chosen.c) && !isAttackBanishDraw(chosen.c) && !burnDeck(st) && defSet(p, hand, spent, chosen)) {
+      // sem batalha neste turno: atacante fraco em ataque só vira alvo; baixe quem defende ou tem efeito de virar
+      const x = defSet(p, hand, spent, chosen);
+      chosen.setInstead = true;
+      out.push(step('baixar', x.c.code, `Baixe <b>${esc(x.c.name)}</b> em defesa (DEF ${x.def})${x.flip ? ': o efeito de virar ativa quando ele atacar ou quando você virar' : ''}. Não tem batalha agora, então em ataque ele só ficaria exposto.`, { use: [use(x.c.code, 'baixar', 'hand')], isNS: true }));
     } else if (sums.length) {
       const atkDraw = sums.find((x) => !x.trib.length && isAttackBanishDraw(x.c));
       const setRank = (x) => {
@@ -2684,15 +3045,18 @@
     }
     // 11) ativações com ressalva
     for (const x of acts.filter((x) => x.adv[1] < 2 && x.adv[0])) {
+      if (x.adv[1] <= 0 && out.some((y) => y.kind === 'baixar' && y.code === x.c.code)) continue; // já mandou baixar
       const kind = x.adv[1] > 0 ? 'ativar' : /^(Melhor baixar|Baixe)/.test(x.adv[0]) ? 'baixar' : 'info';
       const inHand = (me.hand || []).some((h) => h.code === x.c.code);
       out.push(step(kind, x.c.code, `<b>${esc(x.c.name)}</b>: ${x.adv[0]}`, kind === 'info' ? { desc: x.desc || 0 } : {
         use: [...(inHand ? [use(x.c.code, kind === 'baixar' ? 'baixar' : 'ativar', 'hand')] : []), ...(x.discard ? [use(x.discard, 'descarte', 'hand')] : []), ...(x.tribute ? [use(x.tribute, 'tributo', 'field')] : [])],
         fromSZ: x.a.location === LOC.SZONE,
         desc: x.desc || 0,
+        ...(kind === 'ativar' && /equip spell/i.test(x.c.textEn || '') && /cannot normal summon\/set/i.test(x.c.textEn || '') && ((p.summons || []).length || (p.monster_sets || []).length) ? { searchEquip: true, isNS: true, blocksNS: true } : {}),
       }));
     }
-    if (p.to_bp && (myMons.some((m) => m.atkPos && m.faceup) || extraIn.length)) {
+    quietOptions(st, p, out, sums.filter((x) => !spent.includes(x.c.code)), hand, chosen, acts);
+    if (p.to_bp && (myMons.some((m) => m.atkPos && m.faceup) || extraIn.length || out.some((x) => x.silent || (x.proj && x.proj.toAtk != null)))) {
       const planned = chooseTurnPlan(st, out, chosen, fieldBeater);
       if (planned) return planned.length ? planned : [step('info', 0, 'Sem jogada óbvia. Proteja seu campo e passe.')];
       const proj = projectState(st, out);
@@ -2708,6 +3072,26 @@
     }
     if (!out.length) out.push(step('info', 0, 'Sem jogada óbvia. Proteja seu campo e passe.'));
     return out;
+  }
+
+  // gatilho de monstro meu que o jogo está oferecendo agora: [vale?, motivo]
+  function ownTrigger(c, st, raw) {
+    if (!isMonster(c)) return null;
+    const me = st.players[S.me], t = normText(c.textEn);
+    if (/when you take (?:battle |effect )?damage[^:]*:? (?:you can )?special summon this card/i.test(t) && (me.hand || []).some((h) => h.code === c.code)) {
+      const v = c.atk < 0 ? +((t.match(/gains (\d+) ATK(?:\/DEF)? for each card in your hand/i) || [])[1] || 0) * Math.max(0, (me.hand || []).length - 1) : c.atk;
+      return [true, `é a hora: você tomou dano e ele entra de graça da sua mão${v ? ` com ${v} de ATK` : ''}.`];
+    }
+    const f = nsFromHand(c);
+    if (f) {
+      const y = bestPartner(f, (me.hand || []).map((h) => h.code), st)[0];
+      return y ? [true, `traga <b>${esc(y.name)}</b> (${y.atk}) da mão.`] : null;
+    }
+    if (raw && /quick effect|either player'?s turn/i.test(t)) return null;
+    if (/(?:when|if) this card (?:is|destroys)[^.:]{0,90}:? (?:you can )?(?:special summon 1 [^.]*from your deck|add 1 [^.]*from your deck)/i.test(t)) {
+      return [true, /add 1/i.test(t) ? 'ative, busca uma carta no deck de graça.' : 'ative, traz um monstro do deck de graça.'];
+    }
+    return null;
   }
 
   function adviceChain(st, p) {
@@ -2811,6 +3195,16 @@
         out.push(step(useful ? 'ativar' : 'info', c.code, useful ? `<b>${esc(c.name)}</b>: ative <b>em resposta</b> à ${esc(ev.card.name)}. Se não ativar agora, ela é destruída sem fazer nada.${rm && rm[1] > 0 ? ' ' + rm[0] : ''}` : `<b>${esc(c.name)}</b>: vai ser destruída, mas agora ela não faz nada útil.`));
         continue;
       }
+      if (isTrap(c) && /negate all (?:other )?trap (?:card )?effects on the field/i.test(c.textEn || '')) {
+        const mineT = st.players[S.me].spells.filter((x) => x && x.code && x.code !== c.code && isTrap(card(x.code))).length;
+        const hisTrap = ev && ev.kind === 'activate' && ev.player === opp() && isTrap(ev.card);
+        const a = adviceForActivation(c, st);
+        const go = !locks(st).trapLock && ((hisTrap && mineT <= 1) || (!oppTurn && a[1] >= 2 && S.phase <= 8));
+        out.push(step(go ? 'ativar' : 'info', c.code, `<b>${esc(c.name)}</b>: ${go && hisTrap ? `ative em resposta: a <b>${esc(ev.card.name)}</b> dele fica sem efeito, e as próximas armadilhas também.` : go ? a[0] : 'guarde pra quando ele ativar uma armadilha, ou pro seu turno antes de atacar.'}`));
+        continue;
+      }
+      const own = ownTrigger(c, st, raw);
+      if (own) { out.push(step(own[0] ? 'ativar' : 'info', c.code, `<b>${esc(c.name)}</b>: ${own[1]}`)); continue; }
       const pu = pumpInfo(c) ? pumpAdvice(c, st) : damageStepPump(c, st);
       if (pu) { out.push(step(pu[1] > 0 ? 'ativar' : 'info', c.code, `<b>${esc(c.name)}</b>: ${pu[0]}`)); continue; }
       let why = '';
@@ -3010,6 +3404,8 @@
         const good = dk.find((x) => /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(x.textEn || '')) || dk.find((x) => reviveNames0(st).has(x.nameEn)) || dk.find((x) => graveEffect(x));
         if (good) return [step('ativar', c.code, `<b>Sim</b>: ative ${esc(c.name)} e mande <b>${esc(good.name)}</b> do deck pro cemitério, lá ele tem uso.`)];
       }
+      const own = c && ownTrigger(c, st);
+      if (own) return [step(own[0] ? 'ativar' : 'info', c.code, `<b>${own[0] ? 'Sim' : 'Não'}</b>: ${own[1]}`)];
       if (c && /add .{0,80}from your deck to your hand|draw/i.test(c.textEn || '')) return [step('ativar', c.code, `<b>Sim</b>: ${esc(c.name)} te dá carta a mais.`)];
       return [step('info', c ? c.code : 0, c ? `Efeito de <b>${esc(c.name)}</b>: em geral vale ativar, é efeito seu.` : 'Decisão sim/não: leia a carta na aba Cartas.')];
     }
@@ -3096,6 +3492,17 @@
       }
       const myLv = me.monsters.filter((m) => m && m.faceup).map((m) => m.level || card(m.code).level);
       const extraLv = new Set((me.extra || []).map((e) => Number((S.byCode.get(e) || {}).level) & 0xff));
+      const strikers = !toGY && ((me.hand || []).some((h) => equipInfo(h.code)) || cand.some((x) => multiAtk(x.code).special || nsFromHand(card(x.code))));
+      // puxado do deck no turno dele e ele ainda tem quem ataque: entra quem se troca por outro, não o que você quer guardar
+      const act1 = S.myAct ? card(S.myAct) : null;
+      const midOppBattle = !toGY && S.turnPlayer === opp() && inBattle(S.phase) && act1 && /special summon 1 [^.]*from your deck/i.test(normText(act1.textEn))
+        ? op.monsters.filter((m) => m && m.faceup && m.atkPos && !S.attackedSeqs.has(`${opp()}:${m.seq}`)).sort((a, b) => (b.atk || 0) - (a.atk || 0)) : [];
+      const floats = (c) => /when this card is destroyed by battle.{0,60}special summon 1 [^.]*from your deck/i.test(normText(c.textEn));
+      if (midOppBattle.length) {
+        const big = midOppBattle[0].atk || 0;
+        const b = [...new Set(cand.map((x) => x.code))].map(card).filter(isMonster).sort((x, y) => ((y.atk > big ? 9000 : 0) + (floats(y) ? 5000 : 0) + (y.atk || 0)) - ((x.atk > big ? 9000 : 0) + (floats(x) ? 5000 : 0) + (x.atk || 0)))[0];
+        if (b) return [step('material', b.code, `Pegue <b>${esc(b.name)}</b>: ele ainda pode atacar com ${esc(card(midOppBattle[0].code).name)} (${big})${b.atk > big ? ', e este aguenta' : floats(b) ? ', e se este morrer ele puxa outro do deck' : ', e este é o que toma menos dano'}.`)];
+      }
       const scored = [...new Map(cand.map((x) => [x.code, card(x.code)])).values()].map((c) => {
         const tuner = isTuner(c.code);
         const sync = tuner && myLv.some((l) => extraLv.has(l + c.level));
@@ -3104,14 +3511,44 @@
         const plague = /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(c.textEn || '');
         const fromGY = /special summon this card (?:\(from your hand or (?:gy|graveyard)\)|from your hand or (?:gy|graveyard)|from your (?:gy|graveyard))/i.test(c.textEn || '');
         const gyBonus = toGY ? (rvReady ? 6000 : rv ? 1500 : plague ? 2500 : gyTrigger(c) ? 2400 : fromGY ? 2200 : graveEffect(c) ? 1800 : 0) + (isMonster(c) ? 0 : -500) : 0;
-        return { c, sync, tuner, rvReady, toGY, sc: gyBonus + (sync ? 3000 : tuner ? 500 : 0) + (handEffect(c) ? -400 : 0) + (toGY ? 0 : cardPower(c, st)) };
+        return { c, sync, tuner, rvReady, toGY, sc: gyBonus + (sync ? 3000 : tuner ? 500 : 0) + (handEffect(c) ? -400 : 0) + (toGY ? 0 : strikers && isMonster(c) ? strikeValue(c, st) : cardPower(c, st)) };
       }).sort((a, b) => b.sc - a.sc);
       const b = scored[0];
-      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place (?:1|one) card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.toGY && /special summon this card .{0,30}(gy|graveyard)/i.test(b.c.textEn || '') ? 'no cemitério ele pode voltar pro campo pelo próprio efeito' : b.toGY && reviveTarget(b.c) ? `no cemitério ele traz o ${esc(reviveTarget(b.c))} de volta quando sair do campo` : b.toGY && gyTrigger(b.c) ? 'o efeito dele ativa assim que chega no cemitério' : b.toGY ? 'é o que rende mais no cemitério' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
+      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place (?:1|one) card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.toGY && /special summon this card .{0,30}(gy|graveyard)/i.test(b.c.textEn || '') ? 'no cemitério ele pode voltar pro campo pelo próprio efeito' : b.toGY && reviveTarget(b.c) ? `no cemitério ele traz o ${esc(reviveTarget(b.c))} de volta quando sair do campo` : b.toGY && gyTrigger(b.c) ? 'o efeito dele ativa assim que chega no cemitério' : b.toGY ? 'é o que rende mais no cemitério' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : equipInfo(b.c.code) ? `é o equipamento que dá mais ATK com o seu campo agora (+${cardPower(b.c, st) - 1300 + (equipInfo(b.c.code).banishes ? 200 : 0)})` : strikers && multiAtk(b.c.code).perEquip ? 'com os equipamentos da sua mão ele ataca várias vezes' : strikers && multiAtk(b.c.code).n > 1 ? `ataca ${multiAtk(b.c.code).n} vezes por turno` : strikers && nsFromHand(b.c) && strikeValue(b.c, st) > (b.c.atk || 0) ? 'quando você invoca, ele traz outro monstro da sua mão' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
       const out = [step('material', b.c.code, `Pegue <b>${esc(b.c.name)}</b>: ${why}.`)];
       const kept = scored.find((x) => handEffect(x.c));
       if (kept && kept !== b) out.push(step('info', kept.c.code, `<b>${esc(kept.c.name)}</b> rende mais na mão (efeito da mão); deixe no deck pra comprar depois.`));
       return out;
+    }
+    const act0 = S.myAct ? card(S.myAct) : null;
+    // 1a) em quem equipar: o que rende mais dano com ela
+    const ei0 = act0 && equipInfo(act0.code);
+    if (ei0 && cand.every((x) => x.location === LOC.MZONE)) {
+      const opts = cand.filter((x) => x.controller === S.me).map((x) => ({ x, m: fieldMon(st, x) })).filter((o) => o.m && o.m.faceup);
+      if (!opts.length) return null;
+      const more = (me.hand || []).filter((h) => equipInfo(h.code)).length; // outros que ainda vêm: Ben Kei ganha mais com cada um
+      const val = (o) => {
+        const pr = projectState(st, []);
+        const on = pr.players[S.me].spells.some((z) => z && z.faceup && z.code === act0.code && !(S.equips || []).some((e) => ((me.spells || [])[e.eq.sequence] || {}).code === act0.code));
+        const m = withEquips(pr, [{ code: act0.code, from: on ? 'szone' : 'hand' }], o.m.seq).players[S.me].monsters.find((z) => z && z.seq === o.m.seq);
+        const ma = multiAtk(m.code), used = S.attackCount.get(`${S.me}:${m.seq}`) || 0;
+        const n = Math.max(0, ma.n + ma.perEquip * (m.eqs.length + more) - used);
+        return { o, atk: m.atk, n: ma.n + ma.perEquip * m.eqs.length, v: (o.m.atkPos ? 1 : 0.5) * m.atk * Math.max(n, 0.5) };
+      };
+      const b = opts.map(val).sort((p1, p2) => p2.v - p1.v)[0];
+      return [step('material', b.o.m.code, `Equipe <b>${esc(act0.name)}</b> em <b>${esc(card(b.o.m.code).name)}</b>: fica com ${b.atk} de ATK${b.n > 1 ? ` e ${b.n} ataques` : ''}.`)];
+    }
+    // 1a2) efeito que invoca ou baixa carta da mão: escolhe a melhor, não a pior
+    if (act0 && cand.every((x) => x.controller === S.me && x.location === LOC.HAND)) {
+      const t0 = normText(act0.textEn);
+      if (/special summon 1 [^.;]{0,60}from your hand/i.test(t0) && !/discard|send 1 [^.;]{0,30}from your hand|from your hand to the/i.test(t0)) {
+        const b = [...new Set(cand.map((x) => x.code))].map(card).filter(isMonster).sort((p1, p2) => strikeValue(p2, st, true) - strikeValue(p1, st, true))[0];
+        if (b) { const ma = multiAtk(b.code); return [step('material', b.code, `Traga <b>${esc(b.name)}</b> (${b.atk})${ma.perEquip ? ': cada equipamento nele dá +1 ataque' : ma.n > 1 ? `: ataca ${ma.n} vezes por turno` : ': é o que mais rende em campo agora'}.`)]; }
+      }
+      if (/set 1 spell\/trap from your hand/i.test(t0)) {
+        const b = [...new Set(cand.map((x) => x.code))].map(card).map((c) => ({ c, r: trapRelevance(c, st) })).sort((p1, p2) => ((isTrap(p2.c) || Number(p2.c.type) & TYPE.QUICK ? p2.r[0] : 0) - (isTrap(p1.c) || Number(p1.c.type) & TYPE.QUICK ? p1.r[0] : 0)))[0];
+        return [step('material', b.c.code, `Baixe <b>${esc(b.c.name)}</b>: ${b.r[1]}`)];
+      }
     }
     // 1b) escolher cartas da minha mão (custo de descarte)
     if (cand.every((x) => x.controller === S.me && x.location === LOC.HAND)) {
@@ -3185,6 +3622,13 @@
     if ((c.atk ?? 0) < 0) return [step('info', c.code, `<b>${esc(c.name)}</b>: o ATK dele é calculado quando entra (veja na tela). Ataque se ficar maior que ${best ? `${esc(card(best.code).name)} (${best.atk})` : 'o que ele tem'}.`)];
     if (isAttackBanishDraw(c)) return [step('invocar', c.code, `<b>${esc(c.name)}</b> em <b>ataque</b>: o efeito de banir e encerrar a Battle Phase só ativa virado pra cima.`)];
     if (threatInfo(c.code).noBattle && (c.atk || 0) <= 500) return [step('baixar', c.code, `<b>${esc(c.name)}</b> em <b>defesa</b>: não morre em batalha e em defesa você não toma dano.`)];
+    if (S.turnPlayer === S.me && bpLeft() && (st.players[S.me].hand || []).some((h) => equipInfo(h.code))) {
+      const pr = projectState(st, [{ kind: 'especial', code: c.code }]);
+      const nw = pr.players[S.me].monsters.filter((m) => m && m.code === c.code).slice(-1)[0];
+      const av = st.players[S.me].hand.filter((h) => equipInfo(h.code)).map((h) => ({ code: h.code, from: 'hand' }));
+      const eq = nw && bestEquipPlay(pr, av, !L.trapLock && op.spells.some((x) => x && !x.faceup));
+      if (eq && eq.mcode === c.code) return [step('invocar', c.code, `<b>${esc(c.name)}</b> em <b>ataque</b>: ele vai receber ${eq.list.map((e) => `<b>${esc(card(e.code).name)}</b>`).join(' + ')} e atacar neste turno.`)];
+    }
     if ((c.atk || 0) < 1000 && (c.def || 0) > (c.atk || 0) && !rvReady) return [step('baixar', c.code, `<b>${esc(c.name)}</b> em <b>defesa</b> (DEF ${c.def}): com ${c.atk} de ATK ele não ganha batalha e em ataque você toma dano à toa.`)];
     if (!best || c.atk > best.atk) return [step('invocar', c.code, `<b>${esc(c.name)}</b> em <b>ataque</b>${best ? `: passa ${esc(card(best.code).name)} (${best.atk})` : ': o campo dele não tem monstro em ataque mais forte'}.`)];
     return [step('baixar', c.code, `<b>${esc(c.name)}</b> em <b>defesa</b>: ${esc(card(best.code).name)} (${best.atk}) passa o seu ATK (${c.atk}).`)];

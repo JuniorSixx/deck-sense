@@ -6,6 +6,7 @@ invocar | Blackwing - Kalut the Moon Shadow (1400).
 info | Blackwing - Sirocco the Dawn pediria tributar Blackwing - Shura the Blue Flame. Não vale a troca.
 depois | Depois vá pra Batalha:
 atacar | Blackwing - Kalut the Moon Shadow ataca direto (1400).
+atacar | Blackwing - Shura the Blue Flame ataca direto (1800).
 
 ### Sirocco + Shura vs Paladin 1800 (chain)
 info | Blackwing - Sirocco the Dawn: Dá o mesmo dano (2000) com ou sem o efeito. Sem ele você ataca com todos e ainda pode destruir mais monstros dele.

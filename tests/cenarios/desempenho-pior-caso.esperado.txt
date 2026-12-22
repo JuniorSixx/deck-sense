@@ -1,8 +1,8 @@
 pior caso rapido (<150ms): true
 
 ### pior caso
-ativar | Lightning Vortex: Limpa 5 monstro(s) virado(s) pra cima dele sem tocar nos seus. Custo: descarte Giant Trunade.
 ativar | Heavy Storm: Destrói 3 carta(s) dele, incluindo a que trava o seu jogo (Messenger of Peace). Ative antes de baixar as suas.
+ativar | Lightning Vortex: Limpa 5 monstro(s) virado(s) pra cima dele sem tocar nos seus. Custo: descarte Giant Trunade.
 info | Mystical Space Typhoon: ficou fora do plano deste turno (já fecha letal sem gastar ela).
 info | Giant Trunade: ficou fora do plano deste turno (sem ela fecha letal; com ela não).
 info | Brain Control: ficou fora do plano deste turno (já fecha letal sem gastar ela).
@@ -12,7 +12,6 @@ info | Black Rose Dragon: opção a mais; o plano acima já resolve o turno sem 
 info | Outros Sincro possíveis agora: Stardust Dragon, Brionac, Dragon of the Ice Barrier.
 baixar | Limiter Removal: deixe armada antes de passar.
 info | Smashing Ground: opção a mais; o plano acima já resolve o turno sem ela.
-info | Limiter Removal: Dobra o ATK, mas não fecha o jogo e seus monstros morrem no fim do turno. Guarde pro turno do letal.
 depois | Depois vá pra Batalha:
 letal | Ataque direto soma 8800 e ele tem 8000 LP.
 atacar | Machina Gearframe ataca direto (1800).

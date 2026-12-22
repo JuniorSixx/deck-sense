@@ -1,0 +1,147 @@
+
+### Captain + Ben Kei + Axe + United, campo dele vazio
+invocar | Marauding Captain (1200): invoque e use o efeito pra trazer Armed Samurai - Ben Kei (500) da mão. São 2 monstros por uma Normal Summon.
+depois | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque).
+depois | United We Stand: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 3100 de ATK e 3 ataques.
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 10500 e ele tem 8000 LP.
+atacar | Marauding Captain ataca direto (1200).
+atacar | Armed Samurai - Ben Kei ataca direto 3 vezes (3100 cada, 9300 no total).
+
+### mesma mão, ele com 1 baixada e eu com Tempestade
+ativar | Heavy Storm: use primeiro. Tira a carta baixada dele, e aí o ataque deste turno fecha o jogo.
+invocar | Marauding Captain (1200): invoque e use o efeito pra trazer Armed Samurai - Ben Kei (500) da mão. São 2 monstros por uma Normal Summon.
+depois | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque).
+depois | United We Stand: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 3100 de ATK e 3 ataques.
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 10500 e ele tem 8000 LP.
+atacar | Marauding Captain ataca direto (1200).
+atacar | Armed Samurai - Ben Kei ataca direto 3 vezes (3100 cada, 9300 no total).
+
+### Mataza e Twin-Sword na mão, campo vazio
+info | Twin-Sword Marauder: ficou fora do plano deste turno (dá menos dano: 1600 contra 2600 sem ela).
+invocar | Mataza the Zapper (1300): ataca 2 vezes por turno.
+depois | Depois vá pra Batalha:
+atacar | Mataza the Zapper ataca direto 2 vezes (1300 cada, 2600 no total).
+
+### Mataza + Axe contra 2400
+baixar | Nada seu passa Magical Android (2400) sem gastar tributo. Baixe Mystic Tomato em defesa (DEF 1100).
+guardar | Axe of Despair: segure. Ela não muda a batalha deste turno o bastante, e se destruírem o monstro você perde as duas.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Magical Android (ATK 2400). Não ataque ele.
+
+### Ben Kei sozinho na mão, sem equipamento
+baixar | Baixe Armed Samurai - Ben Kei em defesa (DEF 800): com 500 de ATK ele só serve de escudo.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+
+### Twin-Sword em campo contra defesa 1000
+depois | Depois vá pra Batalha:
+atacar | Twin-Sword Marauder (1600) ataca Marauding Captain (DEF 400) · 1200 de dano e ataca de novo em seguida.
+depois | Com o campo dele limpo, Twin-Sword Marauder ataca direto: 1600 de dano (2800 somando as batalhas).
+
+### Twin-Sword contra virado
+depois | Depois vá pra Batalha:
+atacar | Twin-Sword Marauder (1600) ataca primeiro o monstro virado dele, porque ao atacar monstro em defesa ele ataca de novo em seguida.
+depois | Se o virado sair, Twin-Sword Marauder ataca direto: 1600 de dano.
+
+### Mage Power com armadilhas na mão
+baixar | Book of Moon: deixe armada antes de passar.
+baixar | Mystical Space Typhoon: deixe armada antes de passar.
+ativar | Mage Power: equipe em Mataza the Zapper. Ele fica com 2800 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+atacar | Mataza the Zapper ataca direto 2 vezes (2800 cada, 5600 no total).
+
+### Hidden Armory com Ben Kei em campo
+info | Twin-Sword Marauder: ficou fora do plano deste turno (dá menos dano: 4600 contra 7500 sem ela).
+ativar | Hidden Armory: Busque um equipamento agora: seu monstro em campo já ataca com ele neste turno. Você fica sem Normal Summon neste turno.
+depois | Axe of Despair (a que você buscar): equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque).
+depois | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 2500 de ATK e 3 ataques.
+depois | Depois vá pra Batalha:
+atacar | Armed Samurai - Ben Kei ataca direto 3 vezes (2500 cada, 7500 no total).
+
+### Hidden Armory sem monstro em campo
+invocar | Twin-Sword Marauder (1600).
+info | Hidden Armory: Segure: quem usa esta carta não pode invocar nem baixar monstro neste turno, e agora você precisa da Normal Summon.
+depois | Depois vá pra Batalha:
+atacar | Twin-Sword Marauder ataca direto (1600).
+
+### 1º turno sem batalha: Kotetsu ou Mataza
+baixar | Baixe Iron Blacksmith Kotetsu em defesa (DEF 500): o efeito de virar ativa quando ele atacar ou quando você virar. Não tem batalha agora, então em ataque ele só ficaria exposto.
+
+### Royal Decree baixado, ele com 2 baixadas
+ativar | Royal Decree: Ative antes de invocar e atacar: as 2 carta(s) baixada(s) dele, se forem armadilha, param de funcionar.
+ativar | Axe of Despair: equipe em Mataza the Zapper. Ele fica com 2300 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+atacar | Mataza the Zapper ataca direto 2 vezes (2300 cada, 4600 no total).
+
+### Ben Kei em ataque contra 2000, com 2 equipamentos
+ativar | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque).
+ativar | United We Stand: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 2300 de ATK e 3 ataques.
+depois | Depois vá pra Batalha:
+atacar | Armed Samurai - Ben Kei (2300) ataca Magical Android (ATK 2000) · 300 de dano.
+depois | Com o campo dele limpo, Armed Samurai - Ben Kei (2 vezes) ataca direto: 4600 de dano (4900 somando as batalhas).
+
+### Mataza em defesa, campo dele vazio, Axe na mão
+virar | Mude Mataza the Zapper (1300) pra ataque: neste turno ele ataca.
+ativar | Axe of Despair: equipe em Mataza the Zapper. Ele fica com 2300 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+atacar | Mataza the Zapper ataca direto 2 vezes (2300 cada, 4600 no total).
+
+### 2 Axe na mão com Ben Kei em campo
+ativar | Axe of Despair (as 2 cópias): equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 2500 de ATK e 3 ataques.
+depois | Depois vá pra Batalha:
+atacar | Armed Samurai - Ben Kei (2500) ataca Magical Android (ATK 2400) · 100 de dano.
+depois | Com o campo dele limpo, Armed Samurai - Ben Kei (2 vezes) ataca direto: 5000 de dano (5100 somando as batalhas).
+
+### Mataza com Big Bang Shot e Ciclone na mão
+info | Giant Trunade: ficou fora do plano deste turno (dá menos dano: 0 contra 3400 sem ela).
+depois | Depois vá pra Batalha:
+atacar | Mataza the Zapper ataca direto 2 vezes (1700 cada, 3400 no total).
+
+### Ben Kei equipado 2x + Ciclone na mão
+ativar | Giant Trunade: Devolve 2 carta(s) dele pra mão (e 2 sua(s), inclusive os equipamentos: equipe de novo depois). Ele pode baixar de novo depois: use antes de atacar e ataque no mesmo turno.
+depois | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque).
+depois | United We Stand: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 2300 de ATK e 3 ataques.
+depois | Depois vá pra Batalha:
+atacar | Armed Samurai - Ben Kei ataca direto 3 vezes (2300 cada, 6900 no total).
+
+### Batalha: Ben Kei com 2 equipamentos
+atacar | Armed Samurai - Ben Kei ataca direto 3 vezes (2300 cada, 6900 no total).
+aviso | Ele tem 2 carta(s) baixada(s): se uma delas parar o monstro, você perde todos os ataques.
+
+### Batalha: Ben Kei já atacou 2 vezes
+atacar | Armed Samurai - Ben Kei ataca direto (2300).
+aviso | Ele tem 2 carta(s) baixada(s). Ataque um por vez, começando pelo Armed Samurai - Ben Kei (o menos valioso).
+
+### Captain: quem trazer da mão
+material | Traga Armed Samurai - Ben Kei (500): cada equipamento nele dá +1 ataque.
+
+### Axe: em quem equipar
+material | Equipe Axe of Despair em Armed Samurai - Ben Kei: fica com 1500 de ATK e 2 ataques.
+
+### Kotetsu: qual equipamento buscar (2 monstros)
+material | Pegue United We Stand: é o equipamento que dá mais ATK com o seu campo agora (+1600).
+
+### Reforço: 2 equipamentos na mão
+material | Pegue Armed Samurai - Ben Kei: com os equipamentos da sua mão ele ataca várias vezes.
+
+### Reforço: sem equipamento
+material | Pegue Mataza the Zapper: ataca 2 vezes por turno.
+
+### Tomate no turno dele, ainda tem atacante
+material | Pegue Mystic Tomato: ele ainda pode atacar com Marauding Captain (1200), e este aguenta.
+
+### Tomate no turno dele, já atacou com tudo
+material | Pegue Armed Samurai - Ben Kei: com os equipamentos da sua mão ele ataca várias vezes.
+
+### Gorz: tomei dano
+ativar | Gorz the Emissary of Darkness: é a hora: você tomou dano e ele entra de graça da sua mão com 2700 de ATK.
+
+### Tragoedia: tomei dano
+ativar | Tragoedia: é a hora: você tomou dano e ele entra de graça da sua mão com 1200 de ATK.
+
+### Tomate destruído em batalha
+ativar | Mystic Tomato: ative, traz um monstro do deck de graça.
+
+### Posição do Ben Kei que vai ser equipado
+invocar | Armed Samurai - Ben Kei em ataque: ele vai receber Axe of Despair + United We Stand e atacar neste turno.
