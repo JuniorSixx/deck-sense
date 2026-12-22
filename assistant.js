@@ -503,6 +503,16 @@
   const isHandTrapOnly = (c) => handEffect(c) && (c.atk || 0) <= 500 && (c.def || 0) <= 500;
   const isAttackBanishDraw = (c) => isMonster(c) && /targeted for an attack.{0,40}banish this card.{0,40}draw 1 card.{0,30}end the battle phase/i.test(c.textEn || '');
   const isBanishTwoDraw = (c) => isMonster(c) && /target 1 face-up monster you control and this card.{0,40}banish both.{0,40}draw 2 cards/i.test(c.textEn || '');
+  // carta com vários efeitos (●): devolve o texto em PT do efeito que casa com reEn, pra pessoa achar a opção certa no jogo
+  const bulletPt = (c, reEn) => {
+    const en = (c.textEn || '').split('●').slice(1), pt = (c.text || '').split('●').slice(1);
+    const i = en.findIndex((b) => reEn.test(b));
+    if (i < 0) return '';
+    const b = (pt.length === en.length ? pt[i] : en[i]).trim().replace(/\s+/g, ' ');
+    return b.length > 120 ? b.slice(0, 117) + '…' : b;
+  };
+  // efeito que só bane carta sua e devolve carta da mão pro deck: perde carta, nunca sugerir
+  const lossBullet = (c) => bulletPt(c, /banish this card.{0,80}(?:top of your deck|place .{0,40}on (?:the )?top)/i);
   const isHandResetFlip = (c) => isMonster(c) && (Number((S.byCode.get(c.code) || {}).type) & TYPE.FLIP) !== 0 && /both players discard their entire hands?,? then draw (\d+)/i.test(c.textEn || '');
   // efeito no cemitério (Vayu, Plaguespreader…): prefere cemitério a banir
   const graveEffect = (c) => textHas(c, /(if|while) this card is in (the|your) (graveyard|gy)|this card in your (graveyard|gy)|banish this card from your (graveyard|gy)|remove (this card in your graveyard|this card from your graveyard) from play|remove from play this card/i);
@@ -647,17 +657,24 @@
       }
     }
     if (isBanishTwoDraw(c)) {
+      const draw2 = bulletPt(c, /banish both.{0,40}draw 2/i);
+      const loss = lossBullet(c);
+      const avoid = loss ? ` <b>Não</b> escolha o efeito «${esc(loss)}»: ele só bane carta sua.` : '';
       let skippedSelf = false;
       const allies = me.monsters.filter((m) => {
         if (!m || !m.faceup) return false;
         if (!skippedSelf && m.code === c.code) { skippedSelf = true; return false; }
         return true;
       }).sort((a, b) => monValue(a) - monValue(b));
+      // com pouco LP, os dois monstros em campo seguram os ataques dele: comprar 2 deixaria o campo vazio
+      const oppAtk = op.monsters.filter((m) => m && m.faceup && m.atkPos).reduce((sum, m) => sum + (m.atk || 0), 0);
+      if (allies.length && oppAtk >= me.lp) return [`Não use agora: sem <b>${esc(c.name)}</b> e <b>${esc(card(allies[0].code).name)}</b> em campo, os ataques dele (${oppAtk}) passam do seu LP (${me.lp}). Deixe os dois segurando.${avoid}`, -1];
       if (allies.length) {
         const pick = allies.find((m) => !threatInfo(m.code).noBattle && ((m.atk || 0) <= 1000 || ((Number((S.byCode.get(m.code) || {}).type) & TYPE.TOKEN) !== 0) || m.code === c.code));
-        if (pick) return [`Use o 2º efeito banindo <b>${esc(c.name)}</b> + <b>${esc(card(pick.code).name)}</b> pra comprar 2 cartas.`, 2.4];
-        return [`Não vale banir <b>${esc(card(allies[0].code).name)}</b> agora: guarde <b>${esc(c.name)}</b> em campo pra encerrar a Battle Phase quando ele atacar.`, 0];
+        if (pick) return [`Na lista de efeitos, escolha «${esc(draw2 || 'banir os dois e comprar 2')}» e marque <b>${esc(card(pick.code).name)}</b> como o outro monstro: compra 2 cartas.${avoid}`, 2.4];
+        return [`Não vale banir <b>${esc(card(allies[0].code).name)}</b> agora: guarde <b>${esc(c.name)}</b> em campo pra encerrar a Battle Phase quando ele atacar.${avoid}`, -1];
       }
+      return [`Sem outro monstro seu em campo, não ative agora: deixe ele em campo pra quando ele atacar (bane, compra 1 e encerra a Battle Phase).${avoid}`, -1];
     }
     if (textHas(c, /draw (\d|a|one|two) cards?|send the top \d+ cards? of your deck/i) && isSpell(c) && (me.deckSize || 99) <= 4) return [`Seu deck tem só ${me.deckSize} carta(s): comprar ou mandar do deck pro cemitério pode te fazer perder por falta de carta.`, -1];
     if (textHas(c, /draw (\d|a|one|two) cards?/i) && isSpell(c)) {
@@ -858,6 +875,9 @@
     if (!/(destroy|banish|remove from play|return .{0,40}to the (owner'?s? )?hand|take control|send (?:that|the) target to the (?:gy|graveyard))/i.test(t)) return null;
     if (/destroy all|this card|your opponent's monster declares an attack|when (a|your) monster/i.test(t) && !/target/i.test(t)) return null; // em massa / gatilho de ataque já têm regra
     if (!/target|select|return up to|that many/i.test(t)) return null;
+    // alvo só seu (monstro que você controla, carta no seu cemitério/mão): não é remoção
+    const tcl = t.match(/(?:target|select)[^;.]*/gi) || [];
+    if (tcl.length && tcl.every((x) => /you control|in your (?:gy|graveyard|hand)|from your (?:gy|graveyard|hand)/i.test(x) && !/opponent|on the field|either/i.test(x.replace(/you control/i, '')))) return null;
     // remoção que só dispara quando ESTA carta é destruída/alvejada (Fortaleza Autômata) não é ativável na hora
     const remSent = t.split(/(?<=\.)\s+/).filter((s) => /(destroy|banish|return .{0,40}hand|take control)/i.test(s) && /target/i.test(s));
     if (remSent.length && remSent.every((s) => /^(if|when) this (face-up )?card (is destroyed|is sent|is targeted|leaves)|^when a card or effect .{0,40}targets this/i.test(s.trim()))) return null;
@@ -1159,7 +1179,7 @@
     let pick = null, why = '';
     if (ak) {
       const best = P.atkBurns[0];
-      if (best && best.v > 0) { pick = best.x; why = best.x.b.reflect ? `nega o ataque e devolve ${best.v} nele.` : `o dano dessa batalha (${best.v}) vai pra ele.`; }
+      if (best && best.v > 0 && (best.v >= 1000 || best.v >= op.lp || ak.dmg >= me.lp)) { pick = best.x; why = best.x.b.reflect ? `nega o ataque e devolve ${best.v} nele.` : `o dano dessa batalha (${best.v}) vai pra ele.`; }
       else if (P.stalls.length && (ak.dmg >= me.lp || ak.dmg >= 1000 || me.lp - ak.dmg <= 3000)) { pick = P.stalls[0]; why = `segura o ataque (${ak.dmg} de dano${ak.dmg >= me.lp ? ', seria letal' : ''}).`; }
     }
     const good = n >= 1 || evRemovesMine || (oppTurn && S.phase === 512) || !!ak;
@@ -2612,8 +2632,10 @@
         return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha causar <b>${b.fixed} de dano</b> nele (seu LP está seguro em ${me.lp}).`)];
       }
       if (c && isBanishTwoDraw(c)) {
-        if (S.lastEvent && S.lastEvent.kind === 'attack') return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha banir ele pra comprar 1 carta e encerrar a Battle Phase.`)];
-        return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha banir <b>${esc(c.name)}</b> + outro monstro fraco seu pra comprar 2 cartas.`)];
+        const loss = lossBullet(c);
+        const avoid = loss ? ` <b>Não</b> escolha «${esc(loss)}».` : '';
+        if (S.lastEvent && S.lastEvent.kind === 'attack') return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha «${esc(bulletPt(c, /targeted for an attack/i) || 'banir, comprar 1 e encerrar a Battle Phase')}».${avoid}`)];
+        return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha «${esc(bulletPt(c, /banish both.{0,40}draw 2/i) || 'banir os dois e comprar 2')}».${avoid}`)];
       }
       return [step('info', c ? c.code : 0, c ? `Escolha o efeito de <b>${esc(c.name)}</b> na tela do jogo.` : 'Escolha na tela do jogo.')];
     }

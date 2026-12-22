@@ -40,3 +40,17 @@ ativar | Just Desserts: tira 2000. Depois, na mesma corrente: Secret Barrel → 
 ### ataque direto 2100: Waboku
 ativar | Waboku: segura o ataque (2100 de dano).
 info | Guarde: Ojama Trio no fim do turno dele: ocupa 3 zonas, não serve de tributo e cada ficha destruída dá 300 nele (com Apenas Sobremesas/Barril na mesma corrente, ative depois deles).
+
+### Cyber Valley sozinho
+info | Cyber Valley: Sem outro monstro seu em campo, não ative agora: deixe ele em campo pra quando ele atacar (bane, compra 1 e encerra a Battle Phase). Não escolha o efeito «You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»: ele só bane carta sua.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Cyber Dragon (ATK 2100). Não ataque ele.
+
+### Cyber Valley com LP baixo
+info | Cyber Valley: Não use agora: sem Cyber Valley e Battle Fader em campo, os ataques dele (4700) passam do seu LP (1200). Deixe os dois segurando. Não escolha o efeito «You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»: ele só bane carta sua.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Cyber Dragon (ATK 2400). Não ataque ele.
+aviso | Nenhum monstro seu passa Cyber Dragon (ATK 2300). Não ataque ele.
+
+### ataque de 200: guarda a Barreira
+info | Guarde: Dimension Wall pro ataque dele.

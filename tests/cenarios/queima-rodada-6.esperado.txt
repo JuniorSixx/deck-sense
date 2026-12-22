@@ -22,11 +22,11 @@ guardar | Battle Fader: guarde na mão pro ataque direto dele — entra, segura 
 invocar | Cyber Valley: invoque em ataque (não baixe virado pra baixo). Se ele atacar, você bane, compra 1 e encerra a Battle Phase.
 
 ### 3b) Cyber Valley + Battle Fader em campo: banir os dois pra comprar 2
-ativar | Cyber Valley: Use o 2º efeito banindo Cyber Valley + Battle Fader pra comprar 2 cartas.
+ativar | Cyber Valley: Na lista de efeitos, escolha «You can target 1 face-up monster you control and this card; banish both from the field, and if you do, draw 2 cards.» e marque Battle Fader como o outro monstro: compra 2 cartas. Não escolha o efeito «You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»: ele só bane carta sua.
 depois | Não tem ataque bom neste turno: termine o turno sem atacar.
 
 ### 3c) Cyber Valley + Marshmallon em campo: NÃO banir Marshmallon
-info | Cyber Valley: Não vale banir Marshmallon agora: guarde Cyber Valley em campo pra encerrar a Battle Phase quando ele atacar.
+info | Cyber Valley: Não vale banir Marshmallon agora: guarde Cyber Valley em campo pra encerrar a Battle Phase quando ele atacar. Não escolha o efeito «You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»: ele só bane carta sua.
 depois | Não tem ataque bom neste turno: termine o turno sem atacar.
 aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
 

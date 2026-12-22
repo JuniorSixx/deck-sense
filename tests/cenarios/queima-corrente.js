@@ -72,4 +72,21 @@ S.state=base(8000,[M(70095154,2100)],[SZ(12607053),SZ(29843091)]);
 S.lastEvent={kind:'attack',player:0,attacker:{controller:0,sequence:0},target:null};S.phase=8;
 S.prompt=ch([12607053,29843091]);
 show('ataque direto 2100: Waboku');
+// 10) Cyber Valley sozinho em campo: nada de "destrói" e nada do efeito que só bane carta sua
+S.state=base(8000,[M(70095154,2100)],[]);S.state.players[1].monsters[0]={code:3657444,known:true,faceup:true,atkPos:true,atk:0,def:0,seq:0};
+S.lastEvent=null;S.turnPlayer=1;S.phase=4;
+S.prompt={type:11,player:1,summons:[],special_summons:[],monster_sets:[],activates:[{code:3657444,location:4},{code:3657444,location:4}],spell_sets:[],pos_changes:[],to_bp:true,to_ep:true};
+show('Cyber Valley sozinho');
+
+// 11) Cyber Valley + Battle Fader com 1200 de LP contra 4700 de ATK: não compra, segura
+S.state=base(4700,[M(70095154,2400),M(70095154,2300)],[]);S.state.players[1].lp=1200;
+S.state.players[1].monsters[0]={code:3657444,known:true,faceup:true,atkPos:true,atk:0,def:0,seq:0};
+S.state.players[1].monsters[1]={code:19665973,known:true,faceup:true,atkPos:false,atk:0,def:0,seq:1};
+show('Cyber Valley com LP baixo');
+
+// 12) ataque de 200 (Ryko): Barreira guarda pra ataque maior
+S.state=base(8000,[M(70095154,200)],[SZ(67095270)]);
+S.lastEvent={kind:'attack',player:0,attacker:{controller:0,sequence:0},target:null};S.turnPlayer=0;S.phase=8;
+S.prompt=ch([67095270]);
+show('ataque de 200: guarda a Barreira');
 process.exit(0);
