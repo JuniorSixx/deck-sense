@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Assistente de Duelo (Duel Origins)",
+  "version": "2.1.0",
+  "description": "Assistente de duelo para o duelorigins.online: sugere jogadas, mostra info das cartas, conta o jogo e analisa o deck. Usa só informação pública.",
+  "content_scripts": [
+    {
+      "matches": ["https://duelorigins.online/*"],
+      "js": ["assistant.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "assistente-duelo@junior",
+      "strict_min_version": "128.0"
+    }
+  }
+}
