@@ -448,7 +448,7 @@
       if (!onField(to.location)) return;
       const k2 = memKey(to.controller, to.location, to.sequence);
       S.oppMem.delete(k2);
-      const pubFrom = from.location === LOC.GRAVE || (from.location === LOC.REMOVED && isUp(from.position)) || (onField(from.location) && isUp(from.position)) || (trusted() && from.controller === S.me && from.location);
+      const pubFrom = from.location === LOC.GRAVE || (from.location === LOC.REMOVED && isUp(from.position)) || (onField(from.location) && isUp(from.position)) || (trusted() && from.controller === S.me && to.controller !== S.me && from.location && from.location !== LOC.DECK);
       if (isUp(to.position)) memFaceUp(to.controller, to.location, to.sequence, m.card);
       else if (was || (pubFrom && m.card)) S.oppMem.set(k2, { code: was ? was.code : Number(m.card), up: false, turn: S.turn });
     } else if (t === MSG.POS_CHANGE) {
@@ -4024,7 +4024,16 @@
     body.addEventListener('click', (e) => {
       const c = e.target.closest('.card,.step,.hero,.keep'); if (c && !e.target.closest('button')) c.classList.toggle('open');
       const me = e.target.closest('[data-me]');
-      if (me) { S.me = Number(me.dataset.me); S.manualMe = true; S.meGuessed = false; S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null; schedule(); }
+      if (me) {
+        const nextMe = Number(me.dataset.me);
+        if (S.me !== nextMe) {
+          S.oppMem.clear(); S.oppSeen.clear(); S.borrowed = new Set(); S.state = null; S.equips = [];
+          S.attackCount.clear(); S.attackedSeqs.clear(); S.attacker = null; S.myAct = null;
+          S.lastAdvice = S.lastAdviceFor = S.lastAdviceState = null;
+          if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; }
+        }
+        S.me = nextMe; S.manualMe = true; S.meGuessed = false; S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null; schedule();
+      }
       const ds = e.target.closest('[data-deck]');
       if (ds) { deckSel = Number(ds.dataset.deck); render(); }
       const rb = e.target.closest('[data-rec]');

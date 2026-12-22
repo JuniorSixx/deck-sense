@@ -1,0 +1,5 @@
+oppMem_apos_baixar_propria_mao: 0
+limpou_estado_ao_trocar: {"oppMem":0,"oppSeen":0,"state":null,"equips":0,"attackCount":0,"attackedSeqs":0,"attacker":null,"myAct":null}
+baixada_oponente_escondida: {"seq":0,"faceup":false,"known":false,"code":0}
+snapshot_sem_vazamento: {"seq":0,"faceup":false,"known":false,"code":0}
+minha_carta_pro_campo_dele_lembrada: true
