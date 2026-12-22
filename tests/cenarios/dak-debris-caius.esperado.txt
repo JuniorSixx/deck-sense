@@ -1,0 +1,22 @@
+
+### D1.1 T2 Main 1 (main)
+especial | Combo: Quickdraw Synchron entra mandando Card Trooper da mão pro cemitério.
+invocar | Combo: invoque Debris Dragon e traga Card Trooper de volta com o efeito. Depois faça Sincro de Ancient Fairy Dragon (2100).
+baixar | Dimensional Prison: pega o ataque dele no próximo turno.
+baixar | Call of the Haunted: deixe armada antes de passar.
+depois | Depois vá pra Batalha:
+atacar | Ancient Fairy Dragon (2100) ataca primeiro o monstro virado dele, é o mais forte e passa a maioria das defesas.
+depois | Se o virado sair, Quickdraw Synchron ataca direto: 700 de dano.
+
+### D1.147 T24 Main 1 (main)
+invocar | Invoque Debris Dragon e use o efeito: traz Night Assailant (200) do cemitério. São 2 monstros por uma Normal Summon. Depois faça Sincro com os dois: Ancient Fairy Dragon (2100).
+
+### D1.152 T24 Main 1 (main)
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa The Dragon Dwelling in the Cave (ATK 1300). Não ataque ele.
+
+### D1.165 T28 Main 1 (main)
+info | Quickdraw Synchron: segure. O custo seria mandar Caius the Shadow Monarch pro cemitério, e isso vale mais que ele.
+invocar | Caius the Shadow Monarch (2400) (tributo: Fluff Token) e, quando entra, o efeito tira 1 carta dele: passa The Dragon Dwelling in the Cave (1300).
+depois | Depois vá pra Batalha:
+atacar | Caius the Shadow Monarch ataca direto (2400).

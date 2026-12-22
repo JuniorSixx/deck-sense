@@ -1,6 +1,7 @@
 
 ### Quickdraw: custo Dandylion
-especial | Quickdraw Synchron: entra sem gastar sua Normal Summon. Custo: mande Dandylion da mão pro cemitério. Ele ativa no cemitério: vira fichas em campo (material de Sincro). Depois faça Sincro: Junk Archer (2300), Nitro Warrior (2800), Turbo Warrior (2500).
+especial | Combo: Quickdraw Synchron entra mandando Dandylion da mão pro cemitério. Ele ativa o efeito no cemitério antes de voltar.
+invocar | Combo: invoque Debris Dragon e traga Dandylion de volta com o efeito. Depois faça Sincro de Ancient Fairy Dragon (2100).
 depois | Não tem ataque bom neste turno: termine o turno sem atacar.
 aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
 
