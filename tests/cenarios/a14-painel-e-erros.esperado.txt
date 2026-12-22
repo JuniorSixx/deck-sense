@@ -1,0 +1,4 @@
+pula_redesenho_html_igual: true
+escreve_quando_muda: true
+abertos_mantidos: card:true,step:true,hero:true,keep:true
+warns_capturados: true true

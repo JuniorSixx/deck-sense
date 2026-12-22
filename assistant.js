@@ -95,7 +95,7 @@
     let runtimeUrl = null;
     for (let t = 0; !(runtimeUrl = findAsset(/\/assets\/runtime-[\w-]+\.js(\?|$)/)); t++) {
       if (t === 100) ui.status('Ainda procurando o motor do duelo… se não aparecer, o site mudou e o assistente precisa de atualização.');
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, t < 100 ? 300 : 2000));
     }
     const rt = await import(runtimeUrl);
     const loader = Object.values(rt).find((f) => typeof f === 'function' && /duel\.json|OCGCore card data/.test(String(f)));
@@ -395,7 +395,7 @@
     if (m.type === MSG.SEL_CHAIN && !(m.selects || m.chains || []).length) return; // sem opção, nada a registrar
     if (m.type === MSG.SEL_PLACE) return; // escolha de zona não interessa
     if (S.prompt && S.lastAdviceFor !== S.prompt) { // o debounce ainda não rodou: calcula agora
-      try { S.state = readState() || S.state; S.lastAdvice = suggestions(S.state); S.lastAdviceFor = S.prompt; } catch {}
+      try { S.state = readState() || S.state; S.lastAdvice = suggestions(S.state); S.lastAdviceFor = S.prompt; } catch (e) { console.warn('[assistente]', e); }
     }
     const st = S.state;
     if (!S.rec.oponente) {
@@ -470,7 +470,7 @@
   }
 
   function onMessage(m) {
-    try { remember(m); } catch {}
+    try { remember(m); } catch (e) { console.warn('[assistente]', e); }
     const t = m.type;
     if (SELECTS.has(t)) {
       S.pending = { type: t, player: m.player, t: performance.now(), msg: m };
@@ -519,7 +519,7 @@
           const eq = m.card || (m.cards && m.cards[0]);
           const tg = m.target || m.equip_target || (m.cards && m.cards[1]);
           if (eq && tg) { S.equips = (S.equips || []).filter((x) => !(x.eq.controller === eq.controller && x.eq.sequence === eq.sequence)); S.equips.push({ eq, tg }); }
-        } catch {}
+        } catch (e) { console.warn('[assistente]', e); }
         break;
       }
       case MSG.ATTACK: {
@@ -4004,7 +4004,7 @@
     const panel = root.querySelector('.p');
     const body = root.querySelector('.b');
     const dot = root.querySelector('.dot');
-    let tab = 'jog', statusMsg = 'Carregando…', minimized = false, deckSel = 0, clearArmed = false;
+    let tab = 'jog', statusMsg = 'Carregando…', minimized = false, deckSel = 0, clearArmed = false, lastHtml = null;
     root.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
       tab = b.dataset.t; root.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); render();
     }));
@@ -4154,10 +4154,13 @@
         }
       }
       // não perde a rolagem nem fecha a carta que você abriu pra ler
+      if (html === lastHtml) return;
+      lastHtml = html;
       const keepTop = body.scrollTop;
-      const opened = new Set([...body.querySelectorAll('.card.open')].map((e) => e.dataset.code || e.textContent.slice(0, 40)));
+      const openKey = (e) => (e.className ? e.className.split(' ')[0] : '') + ':' + ((e.dataset && e.dataset.code) || (e.textContent || '').slice(0, 40));
+      const opened = new Set([...body.querySelectorAll('.card.open,.step.open,.hero.open,.keep.open')].map(openKey));
       body.innerHTML = html;
-      if (opened.size) body.querySelectorAll('.card').forEach((e) => { if (opened.has(e.dataset.code || e.textContent.slice(0, 40))) e.classList.add('open'); });
+      if (opened.size) body.querySelectorAll('.card,.step,.hero,.keep').forEach((e) => { if (opened.has(openKey(e))) e.classList.add('open'); });
       body.scrollTop = keepTop;
     }
     return { host, render, status: (m) => { statusMsg = m; render(); } };
