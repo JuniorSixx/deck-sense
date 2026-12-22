@@ -33,3 +33,10 @@ info | Waboku: Guarde pro ataque dele.
 ativar | Just Desserts: Queima letal agora: Just Desserts → Jar of Greed → Chain Strike (soma 2200, ele tem 1800). Comece por esta.
 info | Chain Strike: Entra na mesma corrente da queima letal.
 info | Jar of Greed: Entra na mesma corrente da queima letal.
+
+### fim do turno dele: usa o dano parado
+ativar | Just Desserts: tira 2000. Depois, na mesma corrente: Secret Barrel → Ojama Trio (Ojama Trio resolve antes e bota 3 fichas no campo dele antes do dano contar).
+
+### ataque direto 2100: Waboku
+ativar | Waboku: segura o ataque (2100 de dano).
+info | Guarde: Ojama Trio no fim do turno dele: ocupa 3 zonas, não serve de tributo e cada ficha destruída dá 300 nele (com Apenas Sobremesas/Barril na mesma corrente, ative depois deles).

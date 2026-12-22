@@ -52,7 +52,7 @@ aviso | Cuidado com Ceasefire: ela vira seu Morphing Jar pra cima sem ativar o e
 info | Guarde: Ceasefire viraria seu Morphing Jar sem ativar o efeito dele.
 
 ### 7b) Ceasefire + Ojama Trio sozinhos: fichas não são Effect Monster (não soma)
-info | Guarde: Ojama Trio pra combinar com dano por monstro/carta dele (ative depois do dano na mesma corrente); Ceasefire agora tiraria só 500.
+ativar | Ceasefire: tira 500. Depois, na mesma corrente: Ojama Trio.
 
 ### 8a) Só Battle Fader na mão: NUNCA baixar/invocar em campo
 guardar | Battle Fader: guarde na mão pro ataque direto dele — entra, segura o golpe e encerra a Battle Phase inteira. Não baixe em campo.

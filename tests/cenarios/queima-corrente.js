@@ -61,4 +61,15 @@ show('Main: baixar tudo e Lava Golem');
 S.state=base(1800,[M(70902743,3000),M(58820853,1800)],[SZ(91623717),SZ(24068492),SZ(83968380)]);
 S.prompt={type:11,player:1,summons:[],special_summons:[],monster_sets:[],activates:[{code:91623717,location:8},{code:24068492,location:8},{code:83968380,location:8}],spell_sets:[],pos_changes:[],to_bp:false,to_ep:true};
 show('Main: queima letal armada');
+// 8) duelo contra Monarcas: fim do turno dele com dano baixado parado -> usa tudo (Ojama sozinho também)
+S.state=base(8000,[M(70095154,2100)],[SZ(29843091),SZ(27053506),SZ(24068492)]);
+S.chainLen=0;S.lastEvent=null;S.turnPlayer=0;S.phase=512;
+S.prompt=ch([29843091,27053506,24068492]);
+show('fim do turno dele: usa o dano parado');
+
+// 9) ataque direto de 2100 com Waboku: segura (deck de queima não troca LP por nada)
+S.state=base(8000,[M(70095154,2100)],[SZ(12607053),SZ(29843091)]);
+S.lastEvent={kind:'attack',player:0,attacker:{controller:0,sequence:0},target:null};S.phase=8;
+S.prompt=ch([12607053,29843091]);
+show('ataque direto 2100: Waboku');
 process.exit(0);

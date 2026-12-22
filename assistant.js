@@ -1153,9 +1153,11 @@
     if (ak) {
       const best = P.atkBurns[0];
       if (best && best.v > 0) { pick = best.x; why = best.x.b.reflect ? `nega o ataque e devolve ${best.v} nele.` : `o dano dessa batalha (${best.v}) vai pra ele.`; }
-      else if (P.stalls.length && (ak.dmg >= me.lp || ak.dmg >= 1500)) { pick = P.stalls[0]; why = `segura o ataque (${ak.dmg} de dano${ak.dmg >= me.lp ? ', seria letal' : ''}).`; }
+      else if (P.stalls.length && (ak.dmg >= me.lp || ak.dmg >= 1000 || me.lp - ak.dmg <= 3000)) { pick = P.stalls[0]; why = `segura o ataque (${ak.dmg} de dano${ak.dmg >= me.lp ? ', seria letal' : ''}).`; }
     }
     const good = n >= 1 || evRemovesMine || (oppTurn && S.phase === 512) || !!ak;
+    // fim do turno dele: última janela antes do seu turno; carta de dano parada só corre risco (Tufão, Tempestade, Jinzo)
+    const dump = oppTurn && S.phase === 512;
     const ceaseSkip = (x) => x.b.noFlip && myFDWithEff.length > 0;
     let seq = [];
     let waitInSeq = [];
@@ -1172,10 +1174,12 @@
       const strong = plainNoTok.filter((x) => {
         const vNoTok = P.val(x, 0);
         const vTok = tok && (x.b.perOppMon || x.b.perOppCard) ? P.val(x, tok.b.oppTokens) : vNoTok;
-        return vNoTok >= 1000 || (tok && vTok >= 1000) || (x.b.fixed >= 800 && (P.fin || P.draws.length || waiting.length));
+        return (dump && vTok > 0) || vNoTok >= 1000 || (tok && vTok >= 1000) || (x.b.fixed >= 800 && (P.fin || P.draws.length || waiting.length));
       }).sort((a, b) => P.val(b) - P.val(a));
       for (const x of strong) addItem(x);
       if (tok && seq.some((x) => x.b.perOppMon || x.b.perOppCard)) addItem(tok);
+      // fichas sozinhas: ocupam 3 zonas dele, não servem de tributo pra Invocação-Tributo e dão 300 cada quando destruídas
+      else if (dump && P.tokenItems.length) addItem(P.tokenItems[0]);
       // só puxa dano mediano (>=500) se esse elo destravar uma carta de elo mínimo (ex.: Accumulated Fortune elo 4) ou levar Chain Strike ao elo 4+
       const hasWaitingMin = waiting.some((w) => !w.b.perLink && w.b.minLink >= 4) || P.gatedDraws.length > 0;
       const needOneMore = (hasWaitingMin && n + seq.length + 1 === 3) || (P.fin && n + seq.length + 1 === 3);
@@ -1253,7 +1257,7 @@
       if (x.b.reflect || x.b.swap) return 'pro ataque dele';
       if (x.b.oppTokens) {
         if (P.freeOppZones < x.b.oppTokens) return `ele só tem ${P.freeOppZones} espaço(s) livre(s) pra monstros (precisa de ${x.b.oppTokens})`;
-        return 'pra combinar com dano por monstro/carta dele (ative depois do dano na mesma corrente)';
+        return 'no fim do turno dele: ocupa 3 zonas, não serve de tributo e cada ficha destruída dá 300 nele (com Apenas Sobremesas/Barril na mesma corrente, ative depois deles)';
       }
       if (x.b.perOppMon) { const v = P.val(x, 0); return v ? `agora tiraria só ${v} (guarde até ele ter mais monstros ou juntar com fichas)` : 'agora não tira nada (ele não tem monstros)'; }
       if (x.b.perOppCard) { const v = P.val(x, 0); return v ? `agora tiraria só ${v} (guarde pra quando mão + campo dele estiverem mais cheios)` : 'agora não tira nada'; }
