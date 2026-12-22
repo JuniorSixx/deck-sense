@@ -26,7 +26,7 @@
   const S = {
     lib: null, data: null, pt: null, byCode: new Map(), duel: null,
     synchro: null, me: null, manualMe: false, pending: null, prompt: null, lastEvent: null,
-    turn: 0, turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null,
+    turn: 0, turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(),
     mainMod: null, validator: null, idToPass: null,
   };
 
@@ -76,7 +76,8 @@
     // espera o site carregar o módulo do duelo; o motor é carregado já, para o
     // assistente estar pronto antes do primeiro duelo começar
     let runtimeUrl = null;
-    while (!(runtimeUrl = findAsset(/\/assets\/runtime-[\w-]+\.js(\?|$)/))) {
+    for (let t = 0; !(runtimeUrl = findAsset(/\/assets\/runtime-[\w-]+\.js(\?|$)/)); t++) {
+      if (t === 100) ui.status('Ainda procurando o motor do duelo… se não aparecer, o site mudou e o assistente precisa de atualização.');
       await new Promise((r) => setTimeout(r, 300));
     }
     const rt = await import(runtimeUrl);
@@ -86,11 +87,12 @@
     S.lib = lib;
     S.data = data;
     for (const c of data.cards || []) S.byCode.set(Number(c.id), c);
+    patch(lib); // hook primeiro: duelo que começar enquanto o texto carrega não escapa
     try {
       const loc = (localStorage.getItem('arcana-duel.locale') || 'pt').replace(/"/g, '').slice(0, 2);
       S.pt = await fetch(`/i18n/cards/${loc === 'en' ? 'pt' : loc}.json`).then((r) => (r.ok ? r.json() : null));
     } catch { S.pt = null; }
-    patch(lib);
+    if (S.duel) schedule();
     ui.status('Pronto. Comece um duelo.');
     loadMain(); // para a aba Deck (não bloqueia)
   }
@@ -192,11 +194,12 @@
   function voteMe(player, w) {
     if (!w) return;
     S.meZ += player === 0 ? w : -w;
+    if (Math.abs(w) >= 2) S.meStrong[w > 0 ? player : 1 - player] = true; // prova forte de quem é você
     const want = S.meZ >= 2 ? 0 : S.meZ <= -2 ? 1 : null;
-    if (want == null) return;
+    if (want == null || !S.meStrong[want]) return; // cliques de leitura no turno dele nunca decidem sozinhos
     if (S.meConfirmed && want === S.me) return;
     if (S.meConfirmed && Math.abs(S.meZ) < 4) return; // pra trocar depois de confirmado precisa de muita prova
-    if (S.meConfirmed && S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; } // registros do lado errado vão fora
+    if (S.meConfirmed) { if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; } S.oppSeen.clear(); } // registros do lado errado vão fora
     S.me = want; S.meConfirmed = true; S.meGuessed = false; S.meZ = want === 0 ? 2 : -2;
     S.lastAdviceFor = null;
     S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null;
@@ -209,7 +212,7 @@
   }, true);
 
   function resetDuel() {
-    Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meZ: 0, pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
+    Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
       turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], synchro: null, equips: [], state: null, over: null });
   }
 
@@ -226,8 +229,16 @@
   const REC_MAX = 30;
   const strip = (h) => String(h).replace(/<[^>]+>/g, '');
   // nunca grava carta escondida do oponente (mão, deck ou virada pra baixo)
-  const hiddenOpp = (x) => S.me != null && x.controller != null && x.controller !== S.me &&
-    ((x.location & (LOC.HAND | LOC.DECK | LOC.EXTRA)) || (x.position != null && (x.position & (POS.FD_ATK | POS.FD_DEF))));
+  const hiddenOpp = (x) => {
+    if (!x || !trusted() || x.controller == null) return true;
+    if (x.controller === S.me) return false;
+    if (x.location & LOC.GRAVE) return false;
+    if (x.location & (LOC.HAND | LOC.DECK | LOC.EXTRA)) return true;
+    if (x.position != null && x.position !== 0) return (x.position & (POS.FU_ATK | POS.FU_DEF)) === 0;
+    const sp = S.state && S.state.players[x.controller];
+    const z = x.location & LOC.MZONE ? sp && sp.monsters[x.sequence] : x.location & LOC.SZONE ? sp && sp.spells[x.sequence] : null;
+    return !(z && z.known && z.faceup);
+  };
   const names = (list) => (list || []).map((x) => (hiddenOpp(x) ? 'carta escondida do oponente' : card(x.code).name));
   function loadRecs() { try { return JSON.parse(localStorage.getItem(REC_KEY) || '[]'); } catch { return []; } }
   function saveRecs(list) {
@@ -324,16 +335,22 @@
       return;
     }
     switch (t) {
-      case MSG.NEW_TURN: S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
+      case MSG.NEW_TURN: S.attackedSeqs.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
       case MSG.NEW_PHASE: S.phase = m.phase; if (!inBattle(m.phase)) S.lastEvent = null; break;
       case MSG.WIN:
         S.over = m.player;
         pushLog(`fim de jogo — venceu ${who(m.player)}`);
         if (S.rec) S.rec.resultado = S.me == null ? `venceu jogador ${m.player + 1}` : m.player === S.me ? 'vitória' : 'derrota';
-        setTimeout(() => { S.state = readState() || S.state; finishRec(); ui.render(); }, 200);
+        { const duelRef = S.duel; setTimeout(() => { if (S.duel !== duelRef) return; S.state = readState() || S.state; finishRec(); ui.render(); }, 200); }
         break;
       case MSG.SUMMONING: case MSG.SPSUMMONING: case MSG.FLIPSUMMONING: {
         const p = m.controller ?? m.player;
+        const pos = m.position ?? m.pos;
+        if (pos != null && (pos & (POS.FD_ATK | POS.FD_DEF)) && !(trusted() && p === S.me)) {
+          S.lastEvent = { kind: 'summon', player: p, card: { code: 0, name: 'um monstro virado pra baixo', nameEn: '', textEn: '', type: 1, atk: -1 }, atk: -1, faceDown: true };
+          pushLog(`${who(p)} baixou um monstro`);
+          break;
+        }
         const c = card(m.code ?? m.card);
         S.lastEvent = { kind: 'summon', player: p, card: c, atk: c.atk };
         seen(p, c.code, 'invocou');
@@ -363,6 +380,7 @@
         const a = m.attacker || m.card || {};
         const p = a.controller ?? m.player;
         S.lastEvent = { kind: 'attack', player: p, attacker: a, target: m.target || m.defender || null, turn: S.turn, phase: S.phase };
+        if (a.sequence != null) S.attackedSeqs.add(`${p}:${a.sequence}`);
         break;
       }
       case MSG.DAMAGE: case MSG.PAY_LPCOST: pushLog(`${who(m.player)} perdeu ${m.amount} LP`); break;
@@ -377,7 +395,7 @@
         break;
       }
       case MSG.CONFIRM_CARDS:
-        for (const c of m.cards || []) seen(c.controller, c.code, 'revelou');
+        if (trusted() && (m.player == null || m.player === S.me)) for (const c of m.cards || []) seen(c.controller, c.code, 'revelou');
         break;
       default:
     }
@@ -408,7 +426,7 @@
       const grave = q(p, LOC.GRAVE).filter(Boolean).map((x) => x.code);
       const removed = q(p, LOC.REMOVED).filter(Boolean).filter((x) => x.isPublic || mine).map((x) => x.code);
       const hand = mine ? q(p, LOC.HAND).filter(Boolean).map((x) => ({ code: x.code, atk: x.attack, def: x.defense, level: x.level })) : null;
-      const deck = mine ? q(p, LOC.DECK).filter(Boolean).map((x) => x.code) : null; // só contagem, nunca a ordem
+      const deck = mine ? q(p, LOC.DECK).filter(Boolean).map((x) => x.code).sort((a, b) => a - b) : null; // só contagem, nunca a ordem
       const extra = mine ? q(p, LOC.EXTRA).filter(Boolean).map((x) => x.code) : null;
       return {
         lp: fp.lp > 0x7fffffff ? 0 : fp.lp, deckSize: fp.deck_size, handSize: fp.hand_size, graveSize: fp.grave_size,
@@ -574,7 +592,7 @@
       opts.sort((a, b) => b.ec.atk - a.ec.atk || a.pt.atk - b.pt.atk);
       if (!opts.length) return ['Sem combinação no cemitério + Extra Deck agora.', -1];
       const o = opts[0];
-      return [`Efeito no <b>cemitério</b>: bane o Vayu junto com <b>${esc(o.pt.name)}</b> (também no cemitério) e traz <b>${esc(o.ec.name)}</b> (${o.ec.atk}) do Extra Deck, com efeitos negados. Não gasta Normal Summon.`, o.ec.atk >= 2000 ? 2 : 1];
+      return [`Efeito no <b>cemitério</b>: bane o ${esc(c.name)} junto com <b>${esc(o.pt.name)}</b> (também no cemitério) e traz <b>${esc(o.ec.name)}</b> (${o.ec.atk}) do Extra Deck, com efeitos negados. Não gasta Normal Summon.`, o.ec.atk >= 2000 ? 2 : 1];
     }
     if (textHas(c, /destroy all (face-up )?monsters (your opponent controls|on your opponent)/i)) return oppMon ? [`Limpa ${oppMon} monstro(s) dele sem tocar nos seus.`, 3] : ['Ele não tem monstros agora. Guarde.', -1];
     if (textHas(c, /destroy all monsters on the field/i)) return oppMon > myMon ? ['Ele tem mais monstros que você: vale limpar o campo.', 2] : ['Destrói os seus também. Só use se estiver perdendo o campo.', -1];
@@ -599,7 +617,7 @@
       const best = op.monsters.filter((m) => m && m.known).sort((a, b) => b.atk - a.atk)[0];
       return best ? [`Pegue <b>${esc(card(best.code).name)}</b> (${best.atk}) pra atacar ou usar de tributo.`, 2] : ['Sem monstro bom dele pra pegar.', -1];
     }
-    if (textHas(c, /special summon .*(from (either|your|a) graveyard|in (either|your) graveyard)/i)) return gy.length ? [`Melhor alvo no cemitério: <b>${esc(gy[0].name)}</b> (${gy[0].atk}).`, gy[0].atk >= 1800 ? 2 : 1] : ['Cemitério sem monstro bom.', -1];
+    if (textHas(c, /special summon .*(from|in) (either|your|a) (graveyard|gy)\b/i)) return gy.length ? [`Melhor alvo no cemitério: <b>${esc(gy[0].name)}</b> (${gy[0].atk}).`, gy[0].atk >= 1800 ? 2 : 1] : ['Cemitério sem monstro bom.', -1];
     if (textHas(c, /face-down defen[cs]e position/i) && isSpell(c)) return ['Melhor em resposta: no turno dele ou quando ele atacar.', 0];
     if (isSpell(c) && c.type & TYPE.EQUIP) return ['Equipe no monstro que vai atacar.', 1];
     if (/place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(c.textEn || '') && /special summon this card/i.test(c.textEn || '')) {
@@ -645,7 +663,8 @@
     if (remSent.length && remSent.every((s) => /^(if|when) this (face-up )?card (is destroyed|is sent|is targeted|leaves)|^when a card or effect .{0,40}targets this/i.test(s.trim()))) return null;
     const eff = t.split(/;|, then /i).slice(-1)[0] || t;
     const kind = /take control/i.test(eff) ? 'control' : /return .{0,40}hand/i.test(eff) ? 'bounce' : /banish/i.test(eff) ? 'banish' : 'destroy';
-    const n = /that many|any number/i.test(t) ? 'n' : +((t.match(/target (?:up to )?(\d+|one|two)/i) || [0, 1])[1].replace('one', 1).replace('two', 2)) || 1;
+    const nm = t.match(/(?:target|select) (?:up to )?(\d+|one|two)/i);
+    const n = /that many|any number/i.test(t) ? 'n' : +String(nm ? nm[1] : '1').toLowerCase().replace('one', '1').replace('two', '2') || 1;
     const onlyMon = /target \d? ?(face-up )?monsters?/i.test(t) && !/cards?/i.test((t.match(/target[^;.]*/i) || [''])[0]);
     const onlyST = /spell\/trap|spell or trap/i.test((t.match(/target[^;.]*/i) || [''])[0]);
     const cost = (t.match(/^(tribute 1 [^,;]+? monster)/i) || [])[1] || (/discard/i.test(t) ? 'discard' : '');
@@ -671,7 +690,7 @@
     if (top && top.th.onDestroy && ri.kind === 'destroy') txt += ' Cuidado: destruir ele invoca outro do cemitério/deck dele.';
     if (/tribute 1/i.test(ri.cost)) {
       const race = (ri.cost.match(/tribute 1 (.+?) monster/i) || [])[1] || '';
-      const ok = me.monsters.filter((m) => m && m.faceup && new RegExp(race.replace(/-type/i, ''), 'i').test(`${raceName(m.code)}`)).sort((a, b) => monValue(a) - monValue(b));
+      const ok = me.monsters.filter((m) => m && m.faceup && new RegExp(escRe(race.replace(/-type/i, '')), 'i').test(`${raceName(m.code)}`)).sort((a, b) => monValue(a) - monValue(b));
       txt += ok.length ? ` Custo: tribute <b>${esc(card(ok[0].code).name)}</b> (o que faz menos falta).` : ` Custo: precisa tributar 1 monstro ${race}.`;
     } else if (ri.cost === 'discard') txt += ' Custo: descarte as cartas que você menos vai usar.';
     const urgent = top && (top.th.reflect || top.th.noBattle || top.m.atk > myBest);
@@ -703,7 +722,7 @@
     const trib = t.match(/^tribute 1 (.+?) monster/i);
     if (trib) {
       const race = trib[1].replace(/-type/i, '');
-      const have = me.monsters.some((m) => m && m.faceup && new RegExp(race, 'i').test(raceName(m.code)));
+      const have = me.monsters.some((m) => m && m.faceup && new RegExp(escRe(race), 'i').test(raceName(m.code)));
       return have ? [3, `pronta: você tem ${race} em campo pra pagar o custo.`] : [1, `precisa de um monstro ${race} seu em campo pra ativar.`];
     }
     if (/4 or more cards in (their|his) hand/i.test(t)) return (op.handSize || 0) >= 3 ? [3, 'usa no começo do turno dele, com a mão cheia.'] : [1, 'só funciona com 4+ cartas na mão dele.'];
@@ -761,9 +780,10 @@
   // carta que, ao ir pro cemitério, revive outra pelo nome (Jinzo Regressado → Jinzo)
   const reviveTarget = (c) => ((c.textEn || '').match(/when this card is sent to the (?:gy|graveyard).{0,60}special summon 1 "([^"]+)" from your (?:gy|graveyard)/i) || [])[1] || null;
   // perde o momento se for mandada como custo ("When ... : You can")
-  const missesAsCost = (c) => /^when this card is sent to the (gy|graveyard)[^.]*: you can/i.test(c.textEn || '');
+  const escRe = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const missesAsCost = (c) => /(?:^|\.\s*)when this card is sent to the (gy|graveyard)[^.]*:\s*you can/i.test(c.textEn || '');
   // "Normal Summon: mande 1 monstro X do deck pro cemitério" (Cavaleiro do Armagedom)
-  const dumpAttr = (c) => ((c.textEn || '').match(/when this card is normal summoned.{0,20}send 1 (\w+) monster from your deck to the (?:gy|graveyard)/i) || [])[1] || null;
+  const dumpAttr = (c) => ((c.textEn || '').match(/when this card is (?:normal )?summoned[^.]{0,30}send 1 (\w+) monster from your deck to the (?:gy|graveyard)/i) || [])[1] || null;
   const ATTR = { 1: 'EARTH', 2: 'WATER', 4: 'FIRE', 8: 'WIND', 16: 'LIGHT', 32: 'DARK', 64: 'DIVINE' };
   const attrName = (code) => ATTR[Number((S.byCode.get(Number(code)) || {}).attribute)] || '';
 
@@ -794,12 +814,20 @@
     const keep = (x) => cardPower(x.c, st) - (graveEffect(x.c) && !missesAsCost(x.c) ? 1200 : 0) + (missesAsCost(x.c) ? 900 : 0)
       - (reviveNames.has(x.c.nameEn) ? 1500 : 0) - (hand.filter((y) => y.c.code === x.c.code).length > 1 ? 400 : 0);
     let best = null;
+    hand.forEach((x) => { x.k = keep(x); });
     const n = hand.length;
+    if (n > 12 || (!need && count)) { // sem soma de nível (ou mão enorme): pega os que menos fazem falta
+      const pool = hand.filter((x) => !need || isMonster(x.c)).sort((a, b) => a.k - b.k);
+      const set = [];
+      for (const x of pool) { if (count ? set.length >= count : need && set.reduce((a, y) => a + y.lv, 0) >= need) break; set.push(x); }
+      if ((count && set.length !== count) || (need && set.reduce((a, y) => a + y.lv, 0) < need)) return null;
+      return { set, cost: set.reduce((a, x) => a + x.k, 0) };
+    }
     for (let mask = 1; mask < 1 << n; mask++) {
       const set = hand.filter((_, i) => mask & (1 << i));
       if (need && (set.some((x) => !isMonster(x.c)) || set.reduce((a, x) => a + x.lv, 0) < need)) continue;
       if (count && set.length !== count) continue;
-      const cost = set.reduce((a, x) => a + keep(x), 0);
+      const cost = set.reduce((a, x) => a + x.k, 0);
       if (!best || cost < best.cost) best = { set, cost };
     }
     return best;
@@ -818,7 +846,7 @@
       const base = m[1];
       const race = m[2];
       const hasBase = deck.some((d) => card(d).nameEn === base);
-      const extra = deck.filter((d) => isMonster(card(d)) && card(d).nameEn !== base && new RegExp(race, 'i').test(raceName(d))).length;
+      const extra = deck.filter((d) => isMonster(card(d)) && card(d).nameEn !== base && new RegExp(escRe(race), 'i').test(raceName(d))).length;
       if (!hasBase || !extra) continue;
       const per = +((t.match(/(\d+) x the number of|(\d+) × the number|ATK becomes (\d+)/i) || []).slice(1).find(Boolean) || 0);
       const nMat = extra + 1;
@@ -842,7 +870,7 @@
     const per = +((t.match(/(\d+) x the number|(\d+) × the number/i) || []).slice(1).find(Boolean) || 0);
     const either = /either field|your opponent controls|on your opponent'?s field/i.test(t);
     const me = st.players[S.me], op = st.players[opp()];
-    const fit = (x) => x && x.faceup && x.known !== false && (card(x.code).nameEn === base || new RegExp(race, 'i').test(raceName(x.code)));
+    const fit = (x) => x && x.faceup && x.known !== false && (card(x.code).nameEn === base || new RegExp(escRe(race), 'i').test(raceName(x.code)));
     const mine = me.monsters.filter(fit);
     const theirs = either ? op.monsters.filter(fit) : [];
     if (!mine.length && !theirs.length) return null;
@@ -940,7 +968,7 @@
     const lvl = Number((S.byCode.get(scCode) || {}).level) & 0xff;
     const txt = sc.textEn || '';
     const tArche = (txt.match(/^1 "([^"]+)" Tuner/i) || [])[1];
-    const minNon = +(txt.match(/(\d+) or more non-Tuner/i) || [0, 1])[1];
+    const minNon = +(txt.match(/(\d+)(?:\+| or more) non-Tuner/i) || [0, 1])[1];
     const nArche = (txt.match(/non-Tuner "([^"]+)" monsters?/i) || [])[1];
     const me = st.players[S.me];
     const mons = me.monsters.filter((m) => m && m.faceup && !/cannot be used as (a )?synchro material/i.test(card(m.code).textEn))
@@ -1106,11 +1134,11 @@
             .filter((y) => isMonster(y) && (!want || Number((S.byCode.get(y.code) || {}).attribute) === want) && selfRevive(y) && pair(x, y)).map((y) => ({ y, from: 'deck' })) : []),
         ];
         for (const { y, from } of ys) {
-          if (/place 1 card from your hand/i.test(y.textEn) && handLeft < 1) continue;
+          if (/place (?:1|one) card from your hand/i.test(y.textEn) && handLeft < 1) continue;
           const lv = (x.lv || 0) + (y.level || 0);
           const z = extra.filter((e) => e.lv === lv).sort((a, b) => (b.c.atk || 0) - (a.c.atk || 0))[0];
           if (!z) continue;
-          const left = handLeft - (/place 1 card from your hand/i.test(y.textEn) ? 1 : 0);
+          const left = handLeft - (/place (?:1|one) card from your hand/i.test(y.textEn) ? 1 : 0);
           let rm = removalAdvice(z.c, st);
           if (rm && /discard/i.test(z.c.textEn || '') && left < 1) rm = null; // sem carta na mão pra pagar o custo
           if (rm) rm = [rm[0] + (/discard any number/i.test(z.c.textEn || '') ? ` (dá pra ${left === 1 ? '1 carta' : `até ${left} cartas`}: você fica com ${left} na mão)` : ''), rm[1]];
@@ -1122,8 +1150,9 @@
     }
     // 4) Normal Summon
     if (line) {
+      chosen = null; // a Normal Summon é a do combo
       const { x, y, z, rm, from } = line;
-      out.push(step('invocar', x.c.code, `Combo: invoque <b>${esc(x.c.name)}</b>${from === 'gy' ? `, ative <b>${esc(y.name)}</b> que já está no cemitério` : ` e use o efeito pra mandar <b>${esc(y.name)}</b> do deck pro cemitério. Ative ${esc(y.name)} no cemitério`}${/place 1 card from your hand/i.test(y.textEn) ? ' (devolve 1 carta da mão pro topo do deck)' : ''} e faça Sincro de <b>${esc(z.c.name)}</b> (${z.c.atk}) com os dois.${rm && rm[1] > 0 ? ` Depois o efeito dele: ${rm[0]}` : oppBest ? ` Ele passa ${esc(card(oppBest.code).name)} (${oppBest.atk}).` : ''}`));
+      out.push(step('invocar', x.c.code, `Combo: invoque <b>${esc(x.c.name)}</b>${from === 'gy' ? `, ative <b>${esc(y.name)}</b> que já está no cemitério` : ` e use o efeito pra mandar <b>${esc(y.name)}</b> do deck pro cemitério. Ative ${esc(y.name)} no cemitério`}${/place (?:1|one) card from your hand/i.test(y.textEn) ? ' (devolve 1 carta da mão pro topo do deck)' : ''} e faça Sincro de <b>${esc(z.c.name)}</b> (${z.c.atk}) com os dois.${rm && rm[1] > 0 ? ` Depois o efeito dele: ${rm[0]}` : oppBest ? ` Ele passa ${esc(card(oppBest.code).name)} (${oppBest.atk}).` : ''}`));
     } else if (sums.length) {
       if (chosen && !oppBest && (chosen.atk || 0) < 1000 && ((chosen.h && chosen.h.def) || chosen.c.def || 0) > (chosen.atk || 0) && !(reviveTarget(chosen.c) && me.grave.some((g) => card(g).nameEn === reviveTarget(chosen.c))) && (p.monster_sets || []).some((x) => x.code === chosen.c.code)) {
         chosen.setInstead = true;
@@ -1288,7 +1317,7 @@
       const negates = /negate the (summon|activation)|negate the summon or activation/i.test(c.textEn);
       if (negates && ev && ev.player === opp()) {
         const lp = st.players[S.me].lp;
-        const half = /half your LP/i.test(c.textEn) ? Math.floor(lp / 2) : 0;
+        const half = /half your (LP|Life Points)/i.test(c.textEn) ? Math.floor(lp / 2) : 0;
         let bigWhy = '';
         if (ev.kind === 'activate' && /destroy all|destroy .{0,10}(all|every)|take control|return all/i.test(ev.card.textEn)) bigWhy = `a ${esc(ev.card.name)} dele ${/spell|trap/i.test(ev.card.textEn) && mySetN ? `destruiria ${mySetN} carta(s) sua(s)` : 'é uma jogada grande'}`;
         if (ev.kind === 'summon' && ev.card && (ev.atk > Math.max(0, ...st.players[S.me].monsters.filter((m) => m && m.faceup).map((m) => m.atk || 0)) || (Number(ev.card.type) & TYPE.SYNCHRO) || threatInfo(ev.card.code).noBattle)) bigWhy = `${esc(ev.card.name)}${ev.atk >= 0 ? ` (${ev.atk})` : ''} é mais forte que seus monstros`;
@@ -1311,9 +1340,9 @@
         const am = ev.attacker ? opS.monsters[ev.attacker.sequence] : null;
         const atk = am && am.known ? am.atk || 0 : 0;
         const tg = ev.target && ev.target.controller === S.me ? meS.monsters[ev.target.sequence] : null;
-        const loses = tg ? (tg.atkPos ? atk > (tg.atk || 0) : atk > (tg.def || 0)) : false;
+        const loses = tg ? (tg.atkPos ? atk >= (tg.atk || 0) : atk > (tg.def || 0)) : false;
         const dmg = !tg ? atk : tg.atkPos && loses ? atk - (tg.atk || 0) : 0;
-        const bigger = opS.monsters.filter((m) => m && m.known && m.faceup && m.atkPos && m !== am && (m.atk || 0) > atk);
+        const bigger = opS.monsters.filter((m) => m && m.known && m.faceup && m.atkPos && m !== am && (m.atk || 0) > atk && !S.attackedSeqs.has(`${opp()}:${m.seq}`));
         const lethal = dmg >= meS.lp;
         const use = lethal || (!bigger.length && (dmg >= 1000 || (loses && monValue(tg) >= 1500)));
         const what = tg ? `${loses ? `ele destruiria seu ${esc(card(tg.code).name)}` : 'seu monstro aguenta'}${dmg ? ` e você tomaria ${dmg}` : ''}` : `ataque direto de ${atk}`;
@@ -1475,7 +1504,7 @@
         return { c, sync, tuner, rvReady, toGY, sc: gyBonus + (sync ? 3000 : tuner ? 500 : 0) + (handEffect(c) ? -400 : 0) + (toGY ? 0 : cardPower(c, st)) };
       }).sort((a, b) => b.sc - a.sc);
       const b = scored[0];
-      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place 1 card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.toGY && /special summon this card .{0,30}(gy|graveyard)/i.test(b.c.textEn || '') ? 'no cemitério ele pode voltar pro campo pelo próprio efeito' : b.toGY && reviveTarget(b.c) ? `no cemitério ele traz o ${esc(reviveTarget(b.c))} de volta quando sair do campo` : b.toGY ? 'é o que rende mais no cemitério' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
+      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place (?:1|one) card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.toGY && /special summon this card .{0,30}(gy|graveyard)/i.test(b.c.textEn || '') ? 'no cemitério ele pode voltar pro campo pelo próprio efeito' : b.toGY && reviveTarget(b.c) ? `no cemitério ele traz o ${esc(reviveTarget(b.c))} de volta quando sair do campo` : b.toGY ? 'é o que rende mais no cemitério' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
       const out = [step('material', b.c.code, `Pegue <b>${esc(b.c.name)}</b>: ${why}.`)];
       const kept = scored.find((x) => handEffect(x.c));
       if (kept && kept !== b) out.push(step('info', kept.c.code, `<b>${esc(kept.c.name)}</b> rende mais na mão (efeito da mão); deixe no deck pra comprar depois.`));
@@ -1590,7 +1619,14 @@
   }
 
   // ---------- interface ----------
-  const IMG = (code) => `https://wsrv.nl/?url=images.ygoprodeck.com/images/cards/${code}.jpg&w=90&output=webp`;
+  let imgTpl = null;
+  const IMG = (code) => {
+    if (!imgTpl) for (const im of document.images) {
+      const mm = (im.currentSrc || im.src || '').match(/^(.*?\D)(\d{5,9})(\.(?:jpe?g|webp|png)(?:\?.*)?)$/i);
+      if (mm && S.byCode.has(Number(mm[2])) && !(ui.host && ui.host.contains(im))) { imgTpl = [mm[1], mm[3]]; break; }
+    }
+    return imgTpl ? imgTpl[0] + code + imgTpl[1] : '';
+  };
   const KCOLOR = {
     letal: '#3ddc84', ativar: '#22c3a6', especial: '#f2c14e', invocar: '#f08c3a', baixar: '#9b7bff',
     atacar: '#ff5d5d', guardar: '#8a97b5', depois: '#5b8cff', aviso: '#ffcc66', info: '#8a97b5', ele: '#e0559b', virar: '#c58cff', material: '#f2c14e', defesa: '#4fc3f7',
@@ -1708,7 +1744,7 @@
     body.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
     (document.body || document.documentElement).appendChild(host);
 
-    const img = (code, cls = '') => (code ? `<img class="${cls}" loading="lazy" src="${IMG(code)}" alt="">` : '');
+    const img = (code, cls = '') => (code && IMG(code) ? `<img class="${cls}" loading="lazy" src="${IMG(code)}" alt="">` : '');
     const cardRow = (code, meta = '') => {
       const c = card(code);
       return `<div class="card">${img(code)}<div><div class="n">${esc(c.name)}</div><div class="m">${esc(kindLabel(c))}${meta ? ' · ' + meta : ''}</div></div><div class="tx">${esc(c.text)}</div></div>`;
@@ -1764,8 +1800,8 @@
             const rows = [...cnt.entries()].map(([c, n]) => ({ c: card(c), n })).sort((x, y) => y.n - x.n || x.c.name.localeCompare(y.c.name)).slice(0, 10);
             html += '<h4>Chance da próxima compra</h4><table>' + rows.map((x) => `<tr><td>${x.n}×</td><td>${esc(x.c.name)}</td><td class="barcell"><i style="width:${Math.round((x.n / N) * 100 * 4)}%"></i></td><td class="r">${pct(x.n / N)}</td></tr>`).join('') + '</table>';
           }
-          if (S.oppSeen.size) html += '<h4>Cartas que ele já mostrou</h4><div class="thumbs">' + [...S.oppSeen.keys()].map((c) => `<img loading="lazy" src="${IMG(c)}" title="${esc(card(c).name)}">`).join('') + '</div>';
-          if (P[b].grave.length) html += '<h4>Cemitério dele</h4><div class="thumbs">' + P[b].grave.map((c) => `<img loading="lazy" src="${IMG(c)}" title="${esc(card(c).name)}">`).join('') + '</div>';
+          if (S.oppSeen.size) html += '<h4>Cartas que ele já mostrou</h4><div class="thumbs">' + [...S.oppSeen.keys()].map((c) => !IMG(c) ? `<span class="nm">${esc(card(c).name)}</span>` : `<img loading="lazy" src="${IMG(c)}" title="${esc(card(c).name)}">`).join('') + '</div>';
+          if (P[b].grave.length) html += '<h4>Cemitério dele</h4><div class="thumbs">' + P[b].grave.map((c) => !IMG(c) ? `<span class="nm">${esc(card(c).name)}</span>` : `<img loading="lazy" src="${IMG(c)}" title="${esc(card(c).name)}">`).join('') + '</div>';
           html += '<h4>Registro</h4><div class="log">' + S.log.slice(-10).reverse().map((l) => `<div>${esc(l)}</div>`).join('') + '</div>';
         }
         const recs = loadRecs();
