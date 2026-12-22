@@ -491,6 +491,7 @@
           continue;
         }
         cleared = false;
+        if (atk.some((x) => x.atk > need)) { out.push(step('info', t.code, `Não sobra atacante pra <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}) neste turno.`)); continue; }
         out.push(step('aviso', t.code, `Nenhum monstro seu passa <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}). Não ataque ele.`));
       }
     }
@@ -603,6 +604,9 @@
     if (isSpell(c) && c.type & TYPE.EQUIP) return ['Equipe no monstro que vai atacar.', 1];
     if (/place 1 card from your hand on (the )?top of your deck/i.test(c.textEn || '') && /special summon this card/i.test(c.textEn || '')) {
       const d = cheapDiscard(st, 0, 1, 0);
+      const myLvs = me.monsters.filter((m) => m && m.faceup).map((m) => m.level || card(m.code).level || 0);
+      const zs = [...new Set(me.extra || [])].map((e) => ({ c: card(e), lv: Number((S.byCode.get(e) || {}).level) & 0xff })).filter((e) => (Number(e.c.type) & TYPE.SYNCHRO) && isTuner(c.code) && myLvs.some((l) => l + (c.level || 0) === e.lv)).sort((a, b) => (b.c.atk || 0) - (a.c.atk || 0));
+      if (zs.length) return [`Traz o ${esc(c.name)} do cemitério devolvendo pro topo do deck ${d ? `<b>${esc(d.set[0].c.name)}</b>` : 'a carta mais inútil da mão'} e faça Sincro de <b>${esc(zs[0].c.name)}</b> (${zs[0].c.atk}) na hora.`, 2.6];
       return [`Traz o ${esc(c.name)} do cemitério${isTuner(c.code) ? ' (Regulador, abre Sincro)' : ''} devolvendo pro topo do deck ${d ? `<b>${esc(d.set[0].c.name)}</b>, que agora não faz nada na mão` : 'a carta mais inútil da mão'}.`, isTuner(c.code) && me.monsters.some((m) => m && m.faceup) ? 2 : 1];
     }
     const ff = futureFusionAdvice(c, st);
@@ -1090,28 +1094,36 @@
         .filter((x) => Number(x.c.type) & TYPE.SYNCHRO);
       const selfRevive = (y) => /place 1 card from your hand on (the )?top of your deck/i.test(y.textEn || '') || /you can special summon this card from your (gy|graveyard)/i.test(y.textEn || '');
       const handLeft = hand.length - 1;
+      const pair = (x, y) => (isTuner(y.code) || isTuner(x.c.code)) && !(isTuner(y.code) && isTuner(x.c.code));
+      const graveYs = [...new Map(me.grave.map((g) => [g, card(g)])).values()].filter((y) => isMonster(y) && selfRevive(y));
       for (const x of sums.filter((y) => !y.trib.length)) {
         const m = (x.c.textEn || '').match(/send 1 (earth|water|fire|wind|light|dark)? ?(?:[\w-]+ )?monster from your deck to the (?:gy|graveyard)/i);
-        if (!m || !extra.length) continue;
-        const want = m[1] ? ATTRV[m[1].toUpperCase()] : 0;
-        const ys = [...new Map((me.deck || []).map((d) => [d, card(d)])).values()]
-          .filter((y) => isMonster(y) && (!want || Number((S.byCode.get(y.code) || {}).attribute) === want) && selfRevive(y) && (isTuner(y.code) || isTuner(x.c.code)) && !(isTuner(y.code) && isTuner(x.c.code)));
-        for (const y of ys) {
+        if (!extra.length) continue;
+        const want = m && m[1] ? ATTRV[m[1].toUpperCase()] : 0;
+        const ys = [
+          ...graveYs.filter((y) => pair(x, y)).map((y) => ({ y, from: 'gy' })),
+          ...(m ? [...new Map((me.deck || []).map((d) => [d, card(d)])).values()]
+            .filter((y) => isMonster(y) && (!want || Number((S.byCode.get(y.code) || {}).attribute) === want) && selfRevive(y) && pair(x, y)).map((y) => ({ y, from: 'deck' })) : []),
+        ];
+        for (const { y, from } of ys) {
           if (/place 1 card from your hand/i.test(y.textEn) && handLeft < 1) continue;
           const lv = (x.lv || 0) + (y.level || 0);
           const z = extra.filter((e) => e.lv === lv).sort((a, b) => (b.c.atk || 0) - (a.c.atk || 0))[0];
           if (!z) continue;
-          const rm = removalAdvice(z.c, st);
+          const left = handLeft - (/place 1 card from your hand/i.test(y.textEn) ? 1 : 0);
+          let rm = removalAdvice(z.c, st);
+          if (rm && /discard/i.test(z.c.textEn || '') && left < 1) rm = null; // sem carta na mão pra pagar o custo
+          if (rm) rm = [rm[0] + (/discard any number/i.test(z.c.textEn || '') ? ` (dá pra ${left === 1 ? '1 carta' : `até ${left} cartas`}: você fica com ${left} na mão)` : ''), rm[1]];
           const worth = !oppBest || (z.c.atk || 0) > oppBest.atk || (rm && rm[1] > 0);
-          if (worth && (!line || (z.c.atk || 0) > (line.z.c.atk || 0))) line = { x, y, z, rm };
+          if (worth && (!line || (z.c.atk || 0) > (line.z.c.atk || 0) || (from === 'gy' && line.from !== 'gy' && (z.c.atk || 0) === (line.z.c.atk || 0)))) line = { x, y, z, rm, from };
         }
       }
       if (line && chosen && (chosen.atk || 0) >= (line.z.c.atk || 0) && !line.rm) line = null;
     }
     // 4) Normal Summon
     if (line) {
-      const { x, y, z, rm } = line;
-      out.push(step('invocar', x.c.code, `Combo: invoque <b>${esc(x.c.name)}</b> e use o efeito pra mandar <b>${esc(y.name)}</b> do deck pro cemitério. Ative ${esc(y.name)} no cemitério${/place 1 card from your hand/i.test(y.textEn) ? ' (devolve 1 carta da mão pro topo do deck)' : ''} e faça Sincro de <b>${esc(z.c.name)}</b> (${z.c.atk}) com os dois.${rm && rm[1] > 0 ? ` Depois o efeito dele: ${rm[0]}` : oppBest ? ` Ele passa ${esc(card(oppBest.code).name)} (${oppBest.atk}).` : ''}`));
+      const { x, y, z, rm, from } = line;
+      out.push(step('invocar', x.c.code, `Combo: invoque <b>${esc(x.c.name)}</b>${from === 'gy' ? `, ative <b>${esc(y.name)}</b> que já está no cemitério` : ` e use o efeito pra mandar <b>${esc(y.name)}</b> do deck pro cemitério. Ative ${esc(y.name)} no cemitério`}${/place 1 card from your hand/i.test(y.textEn) ? ' (devolve 1 carta da mão pro topo do deck)' : ''} e faça Sincro de <b>${esc(z.c.name)}</b> (${z.c.atk}) com os dois.${rm && rm[1] > 0 ? ` Depois o efeito dele: ${rm[0]}` : oppBest ? ` Ele passa ${esc(card(oppBest.code).name)} (${oppBest.atk}).` : ''}`));
     } else if (sums.length) {
       if (chosen && !oppBest && (chosen.atk || 0) < 1000 && ((chosen.h && chosen.h.def) || chosen.c.def || 0) > (chosen.atk || 0) && !(reviveTarget(chosen.c) && me.grave.some((g) => card(g).nameEn === reviveTarget(chosen.c))) && (p.monster_sets || []).some((x) => x.code === chosen.c.code)) {
         chosen.setInstead = true;
