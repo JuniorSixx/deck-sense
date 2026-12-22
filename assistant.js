@@ -434,7 +434,7 @@
       return;
     }
     switch (t) {
-      case MSG.NEW_TURN: S.chainLen = 0; S.chainCodes = []; S.attackedSeqs.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
+      case MSG.NEW_TURN: S.borrowed = new Set(); S.chainLen = 0; S.chainCodes = []; S.attackedSeqs.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
       case MSG.NEW_PHASE: S.chainLen = 0; S.chainCodes = []; S.phase = m.phase; if (!inBattle(m.phase)) S.lastEvent = null; break;
       case MSG.WIN:
         S.over = m.player;
@@ -495,6 +495,9 @@
         // carta vai pro cemitério/banidos do DONO (roubada volta pro dono)
         const owner = to.location === LOC.GRAVE || to.location === LOC.REMOVED ? to.controller ?? from.controller : from.controller ?? to.controller;
         if (publicDest && m.card && !S.oppSeen.has(Number(m.card))) seen(owner, m.card, 'mostrou');
+        // monstro dele que veio pro meu campo (Brain Control): volta no fim do turno, tributo de graça
+        if (from.location === LOC.MZONE && to.location === LOC.MZONE && S.me != null && from.controller === opp() && to.controller === S.me) (S.borrowed = S.borrowed || new Set()).add(to.sequence);
+        if (S.borrowed && from.location === LOC.MZONE && from.controller === S.me && !(to.location === LOC.MZONE && to.controller === S.me)) S.borrowed.delete(from.sequence);
         // equipamento ou monstro equipado saiu da zona: a ligação acaba
         if (S.equips && S.equips.length && (from.location === LOC.MZONE || from.location === LOC.SZONE)) {
           const same = (x) => x && x.controller === from.controller && x.sequence === from.sequence;
@@ -1023,7 +1026,7 @@
     if (/destroy all|this card|your opponent's monster declares an attack|when (a|your) monster/i.test(t) && !/target/i.test(t)) return null; // em massa / gatilho de ataque já têm regra
     if (!/target|select|return up to|that many/i.test(t)) return null;
     // alvo só seu (monstro que você controla, carta no seu cemitério/mão): não é remoção
-    const tcl = t.match(/(?:target|select)[^;.]*/gi) || [];
+    const tcl = (t.match(/(?:target(?:ing)?|select) (?:\d|one|two|up to)[^;.]*/gi) || []);
     if (tcl.length && tcl.every((x) => /you control|in your (?:gy|graveyard|hand)|from your (?:gy|graveyard|hand)/i.test(x) && !/opponent|on the field|either/i.test(x.replace(/you control/i, '')))) return null;
     // remoção que só dispara quando ESTA carta é destruída/alvejada (Fortaleza Autômata) não é ativável na hora
     const remSent = t.split(/(?<=\.)\s+/).filter((s) => /(destroy|banish|return .{0,40}hand|take control)/i.test(s) && /target/i.test(s));
@@ -1739,6 +1742,8 @@
       if (idx >= 0) arr[idx] = null;
     };
     for (const s of steps || []) {
+      // efeito de entrada que tira o monstro mais forte dele (Caius, Raiza…)
+      if (s.proj && s.proj.rmOppBest) { const big = opP.monsters.filter((x) => x && x.known).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0]; if (big) opP.monsters[opP.monsters.indexOf(big)] = null; }
       if (!s) continue;
       if (s.kind === 'defesa' && s.code) {
         const m = meP.monsters.find((x) => x && x.code === s.code && x.faceup && x.atkPos);
@@ -1953,7 +1958,7 @@
       const c = card(s.code);
       // Sincro/Fusão que vira um monstro mais forte que os materiais não é "gasto": é troca pra cima
       if (c && (c.type & (TYPE.SYNCHRO | TYPE.FUSION)) && (s.use || []).filter((u) => u.role === 'material').every((u) => (card(u.code).atk || 0) < (c.atk || 0))) return 0;
-      let cost = (s.use || []).filter((u) => ['descarte', 'tributo', 'banir', 'material', 'ativar'].includes(u.role) && !(card(u.code).type & TYPE.TOKEN) && !(u.role === 'descarte' && gyTrigger(card(u.code)))).length
+      let cost = (s.use || []).filter((u) => ['descarte', 'tributo', 'banir', 'material', 'ativar'].includes(u.role) && !(card(u.code).type & TYPE.TOKEN) && !(u.role === 'descarte' && gyTrigger(card(u.code))) && !(u.role === 'tributo' && S.borrowed && P.monsters.some((m) => m && m.code === u.code && S.borrowed.has(m.seq)))).length
         + (s.proj && s.proj.removeMine ? s.proj.removeMine.length : 0);
       if (s.fromSZ) cost += 1; // armadilha/magia ativada do campo (ex.: Icarus Attack)
       if (s.kind === 'ativar' && c && removalInfo(c)?.cost === 'discard' && !(s.use || []).some((u) => u.role === 'descarte')) cost += 1;
@@ -2212,7 +2217,8 @@
     const hand = (me.hand || []).map((h) => ({ ...h, c: card(h.code) }));
     const handOf = (h) => { const x = (me.hand || [])[h.sequence]; return x && x.code === h.code ? x : null; };
     // tributos: o que a Normal Summon custa de verdade
-    const weakest = myMons.slice().sort((a, b) => monValue(a) - monValue(b));
+    const borrowed = (m) => !!(S.borrowed && m && S.borrowed.has(m.seq));
+    const weakest = myMons.slice().sort((a, b) => (borrowed(b) - borrowed(a)) || monValue(a) - monValue(b));
     const noTribNow = (c) => /without tributing/i.test(c.textEn) && !myMons.length && oppAny;
     const sums = (p.summons || []).map((s) => ({ s, c: card(s.code), h: handOf(s) }))
       .filter((x) => !isHandTrapOnly(x.c))
@@ -2222,10 +2228,10 @@
         const trib = need && !noTribNow(x.c) ? weakest.slice(0, need) : [];
         const opCards = op.monsters.filter(Boolean).length + op.spells.filter(Boolean).length;
         const trigRm = trib.length && opCards && /if this card is tribute summoned:? (?:you can )?target 1 card/i.test(x.c.textEn || '');
-        return { ...x, atk, lv, trib, trigRm, net: atk - trib.reduce((s, m) => s + (m.atk || 0), 0) + (trigRm ? 1500 : 0) };
+        return { ...x, atk, lv, trib, trigRm, net: atk - trib.reduce((s, m) => s + (borrowed(m) ? 0 : m.atk || 0), 0) + (trigRm ? 1500 : 0) };
       });
     const L0 = locks(st);
-    const beats = sums.filter((x) => (!oppBest || x.atk > oppBest.atk) && (!x.trib.length || x.net >= 500) && (L0.noAttack || canAttackUnder(L0, { atk: x.atk, level: x.lv, code: x.c.code })))
+    const beats = sums.filter((x) => (!oppBest || x.atk > oppBest.atk || x.trigRm) && (!x.trib.length || x.net >= 500) && (L0.noAttack || canAttackUnder(L0, { atk: x.atk, level: x.lv, code: x.c.code })))
       .sort((a, b) => (a.trib.length - b.trib.length) || (b.atk - a.atk));
     let chosen = beats[0] || null;
     // um monstro seu já em campo passa o dele: o que você invocar ataca também
@@ -2471,8 +2477,8 @@
         const sw = setWhy(pickSet);
         out.push(step('baixar', pickSet.c.code, sw || `Baixe <b>${esc(pickSet.c.name)}</b> em defesa (DEF ${(pickSet.h && pickSet.h.def) || pickSet.c.def}): com ${pickSet.c.atk || 0} de ATK ele só serve de escudo${reviveTarget(pickSet.c) ? `; o efeito dele só vale com o ${esc(reviveTarget(pickSet.c))} no cemitério` : ''}.`, { use: [use(pickSet.c.code, 'baixar', 'hand')], isNS: true }));
       } else if (chosen) {
-        const trib = (chosen.lv >= 5 ? (chosen.trib.length ? ` (tributo: ${chosen.trib.map((m) => esc(card(m.code).name)).join(' + ')})` : ' (sem tributo agora)') : '') + (chosen.trigRm ? ' e, quando entra, o efeito tira 1 carta dele' : '');
-        out.push(step('invocar', chosen.c.code, `<b>${esc(chosen.c.name)}</b> (${chosen.atk})${trib}${oppBest ? (chosen.boost ? `: sozinho não passa ${esc(card(oppBest.code).name)} (${oppBest.atk}), mas ${chosen.boost}` : `: passa ${esc(card(oppBest.code).name)} (${oppBest.atk})`) : ''}.`, { use: [use(chosen.c.code, 'invocar', 'hand'), ...(chosen.lv >= 5 ? chosen.trib : []).map((m) => use(m.code, 'tributo', 'field'))] }));
+        const trib = (chosen.lv >= 5 ? (chosen.trib.length ? ` (tributo: ${chosen.trib.map((m) => esc(card(m.code).name) + (borrowed(m) ? ', que é dele e voltaria no fim do turno' : '')).join(' + ')})` : ' (sem tributo agora)') : '') + (chosen.trigRm ? ' e, quando entra, o efeito tira 1 carta dele' : '');
+        out.push(step('invocar', chosen.c.code, `<b>${esc(chosen.c.name)}</b> (${chosen.atk})${trib}${oppBest ? (chosen.boost ? `: sozinho não passa ${esc(card(oppBest.code).name)} (${oppBest.atk}), mas ${chosen.boost}` : chosen.trigRm && chosen.atk <= oppBest.atk ? `: mire o efeito em <b>${esc(card(oppBest.code).name)}</b> (${oppBest.atk}), que ele não passa em batalha` : `: passa ${esc(card(oppBest.code).name)} (${oppBest.atk})`) : ''}.`, { use: [use(chosen.c.code, 'invocar', 'hand'), ...(chosen.lv >= 5 ? chosen.trib : []).map((m) => use(m.code, 'tributo', 'field'))], ...(chosen.trigRm ? { proj: { rmOppBest: true } } : {}) }));
       } else if (nsRevive) {
         const { x, g } = nsRevive;
         const reachR = isTuner(x.c.code) ? synchroReach(x.c.code, [g.level], me.extra) : [];
@@ -2643,7 +2649,7 @@
   function adviceChain(st, p) {
     const sel = [...new Map((p.selects || p.chains || []).map((s) => [s.code, card(s.code)])).values()];
     if (!sel.length) return null;
-    const ev = S.lastEvent;
+    const ev = S.lastEvent && !S.lastEvent.card && S.lastEvent.kind !== 'attack' ? { ...S.lastEvent, card: { code: 0, name: 'carta virada', nameEn: '', textEn: '', type: 0 } } : S.lastEvent;
     const out = [];
     const oppTurn = S.turnPlayer === opp();
     let attackerTxt = '';

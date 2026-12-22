@@ -121,6 +121,7 @@ function checkLegality(steps, prompt) {
 function hydrateEvent(ev) {
   if (!ev) return null;
   const out = { ...ev };
+  if (!ev.code && ev.kind === 'activate') out.card = { code: 0, name: '', nameEn: '', textEn: '', type: 0 };
   if (ev.code) {
     const raw = S.byCode.get(ev.code);
     if (raw) out.card = { code: ev.code, name: raw.name, nameEn: raw.name, textEn: raw.desc || '', type: Number(raw.type) || 0 };
@@ -193,7 +194,13 @@ duels.forEach((duel, di) => {
     const topOld = !firstOld ? '(nenhuma)' : typeof firstOld === 'string' ? stripTags(firstOld) : `${firstOld.k} | ${stripTags(firstOld.t)}`;
     const normNow = stripTags(topNow.replace(/^[a-z]+\s*\|\s*/i, ''));
     const normOld = stripTags(topOld.replace(/^[a-z]+\s*\|\s*/i, ''));
-    const changed = !!firstOld && normNow !== normOld;
+    // compara só o tipo da 1ª sugestão (o texto gravado está em PT, o replay roda com nomes em EN)
+    const KPT = { letal: 'LETAL', ativar: 'Ativar', especial: 'Especial', invocar: 'Invocar', baixar: 'Baixar', atacar: 'Atacar', guardar: 'Guardar', depois: 'Depois', aviso: 'Atenção', info: 'Dica', ele: 'Ele ativou', virar: 'Virar', material: 'Material', defesa: 'Defesa' };
+    const kNow = (rawSteps.find((x) => x.kind !== 'ele') || {}).kind;
+    const kOld = typeof firstOld === 'string' ? (firstOld.split(':')[0] || '').trim() : firstOld && firstOld.k;
+    const oldNonEle = Array.isArray(d.sugestao) ? d.sugestao.find((x) => !/^Ele ativou/.test(typeof x === 'string' ? x : x.k || '')) : null;
+    const kOld2 = typeof oldNonEle === 'string' ? (oldNonEle.split(':')[0] || '').trim() : oldNonEle && oldNonEle.k;
+    const changed = !!firstOld && !!kNow && KPT[kNow] !== kOld2 && KPT[kNow] !== kOld;
     if (changed) totalChanged++;
 
     const choice = String(d.jogou || d.escolha || '');

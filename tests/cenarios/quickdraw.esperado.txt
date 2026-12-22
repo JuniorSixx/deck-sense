@@ -30,3 +30,11 @@ ativar | Foolish Burial: Mande Dandylion do deck pro cemitério: lá ele tem uso
 aviso | Seu Light and Darkness Dragon nega a 1ª ativação de cada corrente, inclusive as suas (e perde 500). Antes de uma jogada importante, ative primeiro uma carta barata pra gastar o efeito dele.
 depois | Não tem ataque bom neste turno: termine o turno sem atacar.
 aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
+
+### Tributo de monstro roubado
+invocar | Caius the Shadow Monarch (2400) (tributo: Reinforced Human Psychic Borg, que é dele e voltaria no fim do turno) e, quando entra, o efeito tira 1 carta dele: mire o efeito em Red Dragon Archfiend (3000), que ele não passa em batalha.
+depois | Depois vá pra Batalha:
+atacar | Caius the Shadow Monarch ataca direto (2400).
+
+### Chamado dos Assombrados
+info | Call of the Haunted pode ser ativada, mas sem motivo forte agora. Normalmente é melhor esperar.

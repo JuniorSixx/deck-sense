@@ -58,4 +58,16 @@ S.myAct=null;
 S.state=base([MM(47297616,2800)], [81439173]);
 S.prompt=idle({activates:[{code:81439173,location:2}]});
 show('Light and Darkness Dragon');
+// 8) monstro roubado (Brain Control) é tributo de graça: Caius tributando o monstro dele
+S.borrowed=new Set([0]);
+S.state=base([MM(80102359,1500)], [9748752]);
+S.prompt=idle({summons:[{code:9748752,sequence:0}]});
+show('Tributo de monstro roubado');
+S.borrowed=new Set();
+
+// 9) Chamado dos Assombrados não é remoção
+S.turnPlayer=0;S.phase=4;S.lastEvent={kind:'activate',player:0,card:{code:89547299,name:'Power Injector',nameEn:'Power Injector',textEn:C(89547299).desc,type:33}};
+S.state=base([], [], [20932152], [MM(89547299,1300)]);S.state.players[1].spells[0]={code:97077563,known:true,faceup:false};
+S.prompt={type:16,player:1,selects:[{code:97077563,location:8}]};
+show('Chamado dos Assombrados');
 process.exit(0);

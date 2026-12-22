@@ -17,6 +17,7 @@ ativar | Waboku: segura o ataque (1200 de dano).
 ### 4a) Cyber Valley com 2 descrições: aponta 1ª opção exata e descarta efeito prejudicial
 ativar | Cyber Valley: Na lista de efeitos, escolha a 1ª opção («You can target 1 face-up monster you control and this card; banish both from the field, and if you do, draw 2 cards.») e marque Battle Fader como o outro monstro: compra 2 cartas. Não escolha a 2ª opção («You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»): ele só bane carta sua.
 depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
 
 ### 4b) Cyber Valley + Battle Fader com 1200 LP vs 4700 ATK: proibido deixar campo vazio
 info | Cyber Valley: Não use agora: sem Cyber Valley e Battle Fader em campo, os ataques dele (4700) passam do seu LP (1200). Deixe os dois segurando. Não escolha a 2ª opção («You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»): ele só bane carta sua.
