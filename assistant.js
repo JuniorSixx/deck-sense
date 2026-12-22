@@ -472,7 +472,7 @@
       const deck = mine ? q(p, LOC.DECK).filter(Boolean).map((x) => x.code).sort((a, b) => a - b) : null; // só contagem, nunca a ordem
       const extra = mine ? q(p, LOC.EXTRA).filter(Boolean).map((x) => x.code) : null;
       return {
-        lp: fp.lp > 0x7fffffff ? 0 : fp.lp, deckSize: fp.deck_size, handSize: fp.hand_size, graveSize: fp.grave_size,
+        lp: fp.lp > 0x7fffffff ? 0 : fp.lp, deckSize: fp.deck_size, handSize: fp.hand_size ?? q(p, LOC.HAND).filter(Boolean).length, graveSize: fp.grave_size,
         banishSize: fp.banish_size, extraSize: fp.extra_size,
         monsters: mon, spells: st, grave, removed, hand, deck, extra,
       };
@@ -940,13 +940,20 @@
     if (!c || !c.code || isMonster(c)) return {};
     if (burnMemo.has(c.code)) return burnMemo.get(c.code);
     const t = c.textEn || ''; let m; const r = {};
-    if ((m = t.match(/(\d+) damage to your opponent for each chain link/i))) r.perLink = +m[1];
-    else if ((m = t.match(/(\d+) damage to your opponent for each (?:face-up )?monster (?:they|your opponent|he|she) controls?/i))) r.perOppMon = +m[1];
-    else if ((m = t.match(/(\d+) damage to your opponent for each card in (?:their|your opponent'?s|his) hand and (?:on (?:their|your opponent'?s|his) (?:side of the )?field|they control)/i))) r.perOppCard = +m[1];
-    else if ((m = t.match(/(\d+) damage to your opponent for each effect monster on the field/i))) r.perEffMon = +m[1];
-    else if (/attack/i.test(t) && /inflict damage to your opponent equal to (?:its|the attacking monster'?s|that monster'?s) atk/i.test(t)) r.reflect = true;
+    // aceita texto novo e antigo ("points of damage", "his/her side of the field")
+    const D = String.raw`(\d+) (?:points of )?damage to (?:your|the) opponent(?:'s life points)? for each`;
+    const each = t.match(new RegExp(D + String.raw` (.{0,90})`, 'i'));
+    if (each) {
+      const what = each[2].toLowerCase();
+      if (/chain link/.test(what)) r.perLink = +each[1];
+      else if (/^card/.test(what) && /hand/.test(what) && /field|control/.test(what)) r.perOppCard = +each[1];
+      else if (/^effect monster/.test(what)) r.perEffMon = +each[1];
+      else if (/^(?:face-up )?monster/.test(what) && /(they|your opponent|he|she|his(?:\/her)?) control|opponent'?s? (?:side of the )?field|their (?:side of the )?field/.test(what)) r.perOppMon = +each[1];
+    }
+    if (r.perLink || r.perOppCard || r.perEffMon || r.perOppMon) {}
+    else if (/attack/i.test(t) && /inflict damage to (?:your|the) opponent(?:'s life points)? equal to (?:its|the attacking monster'?s|that monster'?s|the atk of)/i.test(t)) r.reflect = true;
     else if (/opponent takes the battle damage you would have taken|battle damage you would (?:have )?taken?.{0,40}(?:your opponent takes|to your opponent) instead/i.test(t)) r.swap = true;
-    else if ((m = t.match(/inflict (\d+) damage to your opponent/i))) r.fixed = +m[1];
+    else if ((m = t.match(/inflict (\d+) (?:points of )?damage to (?:your|the) opponent/i))) r.fixed = +m[1];
     if ((m = t.match(/special summon (\d|two|three) .{0,40}tokens?.{0,80}(?:on|to) your opponent'?s (?:side of the )?field/i))) r.oppTokens = ({ two: 2, three: 3 })[m[1].toLowerCase()] || +m[1];
     if ((m = t.match(/\bdraw (\d|a|one|two) cards?|\bdraw ([12])\b/i))) {
       r.draw = true;
