@@ -2281,11 +2281,31 @@
   }
 
   // ---------- interface ----------
-  let imgTpl = null, imgScan = 0;
+  let imgTpl = null, imgScan = 0, imgSeen = 0; const imgQ = [];
+  // acha o endereço de imagem que o próprio site usa: qualquer URL carregada que tenha o código de uma carta conhecida
+  const tplFrom = (u) => {
+    if (!u || /^(blob|data):/i.test(u)) return null;
+    const re = /\d{4,9}/g; let m;
+    while ((m = re.exec(u))) {
+      if (!S.byCode.has(Number(m[0]))) continue;
+      const pre = u.slice(0, m.index), suf = u.slice(m.index + m[0].length);
+      if (/\d$/.test(pre) || /^\d/.test(suf) || /[?&](?:v|t|ts|ver)=$/i.test(pre)) continue;
+      return [pre, suf];
+    }
+    return null;
+  };
   const IMG = (code) => {
-    if (!imgTpl && performance.now() - imgScan > 1000) for (const im of (imgScan = performance.now(), document.images)) {
-      const mm = (im.currentSrc || im.src || '').match(/^(.*?\D)(\d{5,9})(\.(?:jpe?g|webp|png)(?:\?.*)?)$/i);
-      if (mm && S.byCode.has(Number(mm[2])) && !(ui.host && ui.host.contains(im))) { imgTpl = [mm[1], mm[3]]; break; }
+    if (!imgTpl && S.byCode.size && performance.now() - imgScan > 1500) {
+      imgScan = performance.now();
+      const urls = [];
+      // 1) tudo que a página baixou (pega imagem que vira blob/canvas/fundo CSS)
+      if (!imgSeen) { imgSeen = 1; try { for (const e of performance.getEntriesByType('resource')) imgQ.push(e.name); new PerformanceObserver((l) => { if (!imgTpl) for (const e of l.getEntries()) imgQ.push(e.name); }).observe({ type: 'resource' }); } catch (e) {} }
+      urls.push(...imgQ.splice(0));
+      // 2) <img>, <image> de SVG e fundo com url(...)
+      for (const im of document.images) if (!(ui.host && ui.host.contains(im))) urls.push(im.currentSrc || im.src);
+      for (const im of document.querySelectorAll('image')) urls.push(im.getAttribute('href') || im.getAttribute('xlink:href'));
+      for (const el of document.querySelectorAll('[style*="url("]')) { const mm = (el.getAttribute('style') || '').match(/url\(["']?([^"')]+)/); if (mm) urls.push(mm[1]); }
+      for (const u of urls) { const t = tplFrom(u ? new URL(u, location.href).href : ''); if (t) { imgTpl = t; break; } }
     }
     return imgTpl ? imgTpl[0] + code + imgTpl[1] : '';
   };
