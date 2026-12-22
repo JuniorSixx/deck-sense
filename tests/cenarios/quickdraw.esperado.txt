@@ -1,0 +1,32 @@
+
+### Quickdraw: custo Dandylion
+especial | Quickdraw Synchron: entra sem gastar sua Normal Summon. Custo: mande Dandylion da mão pro cemitério. Ele ativa no cemitério: vira fichas em campo (material de Sincro). Depois faça Sincro: Junk Archer (2300), Nitro Warrior (2800), Turbo Warrior (2500).
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
+
+### Quickdraw + fichas: qual Sincro
+especial | Sincro: Junk Archer (2300): tira Red Dragon Archfiend do campo até o fim do turno. Use Quickdraw Synchron + Fluff Token + Fluff Token.
+info | Nitro Warrior: ficou fora do plano deste turno (dá menos dano: 0 contra 2300 sem ela).
+info | Outros Sincro possíveis agora: Turbo Warrior, Drill Warrior.
+depois | Depois vá pra Batalha:
+atacar | Junk Archer ataca direto (2300).
+
+### Debris Dragon revive Dandylion
+invocar | Invoque Debris Dragon e use o efeito: traz Dandylion (300) do cemitério. São 2 monstros por uma Normal Summon. Depois faça Sincro com os dois: Black Rose Dragon (2400), Ancient Fairy Dragon (2100).
+
+### Lonefire Blossom
+ativar | Lonefire Blossom: tribute Dandylion (no cemitério ele vira fichas) e traga Tytannial, Princess of Camellias (2800 ATK) do deck.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
+
+### Pot of Avarice: devolver 5
+material | Devolva Drill Warrior, Dandylion, Quickdraw Synchron, Ryko, Lightsworn Hunter, Sangan. Os Sincros voltam pro Extra Deck e dá pra invocar de novo. Deixe Tytannial, Princess of Camellias no cemitério pra reviver depois.
+
+### Foolish Burial
+material | Pegue Dandylion: o efeito dele ativa assim que chega no cemitério.
+
+### Light and Darkness Dragon
+ativar | Foolish Burial: Mande Dandylion do deck pro cemitério: lá ele tem uso.
+aviso | Seu Light and Darkness Dragon nega a 1ª ativação de cada corrente, inclusive as suas (e perde 500). Antes de uma jogada importante, ative primeiro uma carta barata pra gastar o efeito dele.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.

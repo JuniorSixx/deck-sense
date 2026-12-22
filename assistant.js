@@ -602,6 +602,45 @@
   };
   // efeito que só bane carta sua e devolve carta da mão pro deck: perde carta, nunca sugerir
   const lossBullet = (c) => { const hit = cardBullets(c).find((b) => b.isLoss); return hit ? hit.pt : ''; };
+  // monstro que gera valor ao chegar no cemitério (fichas, volta carta pra mão…): o melhor custo/descarte/material
+  const gyTrigger = (c) => isMonster(c) && /if this card is sent to the (?:gy|graveyard)[^.]{0,20}:|when this card is sent from the hand to the (?:gy|graveyard)/i.test(normText(c.textEn || ''));
+  // condição de material de Sincro escrita na carta ("Cannot be used as Synchro Material, except for…")
+  function synMatOk(m, sc, others) {
+    const t = normText(card(m.code).textEn || '');
+    if (!/cannot be used as (?:a )?synchro material/i.test(t)) return true;
+    const ex = t.match(/cannot be used as (?:a )?synchro material,? except for the synchro summon of (?:a |an )?([^.]{0,90})/i);
+    if (!ex) return false;
+    const cond = ex[1], st = normText(sc.textEn || '');
+    let ok = false;
+    const lists = cond.match(/lists? (?:a |an )?"([^"]+)" tuner/i);
+    if (lists) ok = new RegExp('"[^"]*' + escRe(lists[1]) + '[^"]*"', 'i').test(st);
+    const race = cond.match(/^(\w[\w-]*) monster/i);
+    if (!lists && race) ok = raceName(sc.code).toLowerCase() === race[1].toLowerCase();
+    if (ok && /the other synchro materials? cannot be level (\d+)/i.test(t)) {
+      const bad = +t.match(/the other synchro materials? cannot be level (\d+)/i)[1];
+      if (others.some((o) => o.lv === bad)) ok = false;
+    }
+    return ok;
+  }
+  // Sincros do Extra que este regulador fecha somando um dos níveis possíveis (respeita restrição de material escrita no regulador)
+  function synchroReach(tunerCode, levels, extra) {
+    const t = card(tunerCode);
+    const out = [];
+    for (const e of [...new Set(extra || [])]) {
+      const sc = card(e);
+      if (!(sc.type & TYPE.SYNCHRO)) continue;
+      for (const l of levels) {
+        if (t.level + l !== sc.level) continue;
+        const other = [{ lv: l }];
+        const named = (normText(sc.textEn || '').match(/^"([^"]+)"\s*\+/) || [])[1];
+        const sub = (normText(t.textEn || '').match(/substitute this card for any 1 "([^"]+)" tuner/i) || [])[1];
+        if (named && !(t.nameEn === named || (sub && named.includes(sub)))) continue;
+        if (!synMatOk({ code: tunerCode }, sc, other)) continue;
+        out.push(sc); break;
+      }
+    }
+    return out.sort((a, b) => (b.atk || 0) - (a.atk || 0));
+  }
   const isHandResetFlip = (c) => isMonster(c) && (Number((S.byCode.get(c.code) || {}).type) & TYPE.FLIP) !== 0 && /both players discard their entire hands?,? then draw (\d+)/i.test(c.textEn || '');
   const isDefenseTokens = (c) => !isMonster(c) && /special summon (\d|two|three|four) .{0,40}tokens?.{0,60}defense position/i.test(normText(c.textEn || '')) && !/opponent'?s field/i.test(normText(c.textEn || ''));
   const isSearchOnFieldGY = (c) => isMonster(c) && /(?:sent|goes) from the field to the gy.{0,40}add 1 .*monster.*from your deck to your hand/i.test(normText(c.textEn || ''));
@@ -728,6 +767,14 @@
     const oppST = op.spells.filter(Boolean).length, mySet = me.spells.filter((s) => s && !s.faceup).length;
     const gy = [...me.grave, ...op.grave].map(card).filter(isMonster).sort((a, b) => b.atk - a.atk);
     const eff = effectFromDesc(c, ctx.desc);
+    const lf = isMonster(c) && normText(c.textEn || '').match(/tribute 1 face-up ([\w-]+) monster; special summon 1 \1 monster from your deck/i);
+    if (lf) {
+      const race = lf[1].toLowerCase();
+      const field = me.monsters.filter((m) => m && m.faceup && raceName(m.code).toLowerCase() === race);
+      const trib = field.slice().sort((a, b) => (gyTrigger(card(b.code)) - gyTrigger(card(a.code))) || monValue(a) - monValue(b))[0];
+      const best = [...new Set(me.deck || [])].map(card).filter((d) => isMonster(d) && raceName(d.code).toLowerCase() === race && !(d.type & TYPE.TOKEN)).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
+      if (trib && best) return [`tribute <b>${esc(card(trib.code).name)}</b>${gyTrigger(card(trib.code)) ? ' (no cemitério ele vira fichas)' : ''} e traga <b>${esc(best.name)}</b> (${best.atk} ATK) do deck.`, 2.3];
+    }
     // efeito mapeado pela description do ocgcore que só perde carta: nunca sugerir esta entrada
     if (eff && eff.isLoss) return ['', -2];
     if (isDefenseTokens(c)) {
@@ -813,7 +860,7 @@
       }
       if (isSpell(c) && /send 1 .{0,40}monster from your deck to the (gy|graveyard)/i.test(t)) {
         const deckC = (me.deck || []).map(card).filter(isMonster);
-        const good = deckC.find((x) => graveEffect(x) || /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(x.textEn || '') || reviveNames0(st).has(x.nameEn));
+        const good = deckC.find((x) => gyTrigger(x)) || deckC.find((x) => graveEffect(x) || /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(x.textEn || '') || reviveNames0(st).has(x.nameEn));
         return good ? [`Mande <b>${esc(good.name)}</b> do deck pro cemitério: lá ele tem uso.`, 2.1] : ['Nada no deck que ganhe estando no cemitério agora.', 0];
       }
     }
@@ -1723,6 +1770,11 @@
           const mats = (s.use || []).filter((u) => u.role === 'material' && u.zone === 'field');
           for (const u of mats) dropByCode(meP.monsters, u.code);
           addMon(meP, c.code, c.atk, c.def, c.level);
+          // Sincro que bane/tira 1 monstro dele com o próprio efeito (Junk Archer): o mais forte some neste turno
+          if (/target 1 monster your opponent controls; (?:banish|destroy) (?:it|that target)/i.test(normText(c.textEn || ''))) {
+            const big = opP.monsters.filter((x) => x && x.known).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
+            if (big) opP.monsters[opP.monsters.indexOf(big)] = null;
+          }
         } else {
           addMon(meP, c.code, c.atk, c.def, c.level);
         }
@@ -1870,7 +1922,7 @@
   function chooseTurnPlan(st, out, chosen, fieldBeater) {
     const P = st && S.me != null ? st.players[S.me] : null;
     if (!P) return null;
-    const isOpt = (s) => s && (s.kind === 'especial' || s.kind === 'invocar' || s.combo3b
+    const isOpt = (s) => s && !s.setup && (s.kind === 'especial' || s.kind === 'invocar' || s.combo3b
       || (s.kind === 'ativar' && s.code && (isBoardAct(card(s.code)) || (s.use || []).some((u) => u.role === 'especial'))));
     const optIdx = [];
     out.forEach((s, i) => { if (isOpt(s)) optIdx.push(i); });
@@ -1899,7 +1951,9 @@
     // no campo NÃO é gasto; invocar quem busca/compra carta é ganho.
     const stepCost = (s) => {
       const c = card(s.code);
-      let cost = (s.use || []).filter((u) => ['descarte', 'tributo', 'banir', 'material', 'ativar'].includes(u.role)).length
+      // Sincro/Fusão que vira um monstro mais forte que os materiais não é "gasto": é troca pra cima
+      if (c && (c.type & (TYPE.SYNCHRO | TYPE.FUSION)) && (s.use || []).filter((u) => u.role === 'material').every((u) => (card(u.code).atk || 0) < (c.atk || 0))) return 0;
+      let cost = (s.use || []).filter((u) => ['descarte', 'tributo', 'banir', 'material', 'ativar'].includes(u.role) && !(card(u.code).type & TYPE.TOKEN) && !(u.role === 'descarte' && gyTrigger(card(u.code)))).length
         + (s.proj && s.proj.removeMine ? s.proj.removeMine.length : 0);
       if (s.fromSZ) cost += 1; // armadilha/magia ativada do campo (ex.: Icarus Attack)
       if (s.kind === 'ativar' && c && removalInfo(c)?.cost === 'discard' && !(s.use || []).some((u) => u.role === 'descarte')) cost += 1;
@@ -1990,7 +2044,7 @@
       const oppSpellsNow = proj.players[opp()].spells.filter(Boolean).length;
       const oppLeft = Math.max(0, oppMonsNow - stStats.killed) + oppSpellsNow;
       const spent = comboSteps.reduce((sum, s) => sum + stepCost(s), 0);
-      const myMons = projMons.length;
+      const myMons = projMons.filter((m) => !(card(m.code).type & TYPE.TOKEN)).length; // ficha não conta como monstro de verdade
       const myAtk = projMons.reduce((sum, m) => sum + (m.atk || 0), 0);
       const ev = { idxs, set: new Set(idxs), lethal: stStats.lethal, dmg: stStats.dmg, oppLeft, spent, myMons, myAtk, plan, proj, hasNS };
       if (better(ev, best)) best = ev;
@@ -2099,14 +2153,16 @@
     const lvl = Number((S.byCode.get(scCode) || {}).level) & 0xff;
     const txt = sc.textEn || '';
     const tArche = (txt.match(/^1 "([^"]+)" Tuner/i) || [])[1];
+    const tNamed = (txt.match(/^"([^"]+)"\s*\+/) || [])[1]; // "Drill Synchron" + ...: esse regulador (ou um que substitua)
+    const subsOk = (m) => { const sub = (normText(card(m.code).textEn || '').match(/substitute this card for any 1 "([^"]+)" tuner/i) || [])[1]; return card(m.code).nameEn === tNamed || (sub && tNamed && tNamed.includes(sub)); };
     const minNon = +(txt.match(/(\d+)(?:\+| or more) non-Tuner/i) || [0, 1])[1];
     const nArche = (txt.match(/non-Tuner "([^"]+)" monsters?/i) || [])[1];
     const me = st.players[S.me];
-    const mons = me.monsters.filter((m) => m && m.faceup && !/cannot be used as (a )?synchro material/i.test(card(m.code).textEn))
+    const mons = me.monsters.filter((m) => m && m.faceup && !/this (?:face-up )?card (?:on the field )?cannot be used as (?:a )?synchro material/i.test(card(m.code).textEn))
       .map((m) => ({ ...m, lv: m.level || card(m.code).level }));
     const value = monValue;
     let best = null;
-    for (const t of mons.filter((m) => isTuner(m.code) && (!tArche || inArche(m.code, tArche)))) {
+    for (const t of mons.filter((m) => isTuner(m.code) && (!tArche || inArche(m.code, tArche)) && (!tNamed || subsOk(m)))) {
       const non = mons.filter((m) => m !== t && !isTuner(m.code) && (!nArche || inArche(m.code, nArche)));
       const n = non.length;
       for (let mask = 1; mask < 1 << n; mask++) {
@@ -2114,6 +2170,7 @@
         if (set.length < minNon) continue;
         if (t.lv + set.reduce((s, m) => s + m.lv, 0) !== lvl) continue;
         const mats = [t, ...set];
+        if (!mats.every((m) => synMatOk(m, sc, mats.filter((o) => o !== m)))) continue;
         const cost = mats.reduce((s, m) => s + value(m), 0);
         if (!best || cost < best.cost) best = { mats, cost, atkLost: mats.filter((m) => m.atkPos).reduce((s, m) => s + m.atk, 0) };
       }
@@ -2135,6 +2192,7 @@
     const hard = opMon.filter((x) => x.known && (threatInfo(x.code).reflect || threatInfo(x.code).noBattle));
     if (hard.length && /return .{0,40}hand|banish/i.test(t) && /target|up to/i.test(t)) { bonus += 1500; why.push(`tira ${esc(card(hard[0].code).name)} sem batalha`); }
     if (/take control/i.test(t) && opMon.length) { bonus += 700; why.push('rouba monstro dele'); }
+    if (/target 1 monster your opponent controls; banish it/i.test(t) && opMon.length) { const big = opMon.filter((x) => x.known).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0]; bonus += big && (big.atk || 0) >= (card(c.code).atk || 0) ? 1200 : 500; why.push(big ? `tira ${esc(card(big.code).name)} do campo até o fim do turno` : 'tira um monstro dele do campo'); }
     if (/destroy all defense position monsters/i.test(t)) { const d = opMon.filter((x) => !x.atkPos).length; if (d) { bonus += 350 * d; why.push(`destrói ${d} monstro(s) em defesa`); } }
     if (/piercing/i.test(t) && opMon.some((x) => !x.atkPos)) { bonus += 200; why.push('dano perfurante'); }
     if (/cannot be destroyed by battle|you take no battle damage from battles involving/i.test(t)) { bonus += 250; why.push('aguenta batalha'); }
@@ -2282,12 +2340,24 @@
       let cost = '';
       const costUse = s.location === LOC.HAND ? [use(c.code, 'especial', 'hand')] : [];
       const lvNeed = +(((c.textEn || '').match(/total level of (\d+) or more/i) || [])[1] || 0);
-      const dg = !lvNeed && s.location === LOC.HAND && (c.textEn || '').match(/by discarding (?:1|one) (?:level (\d+) or higher )?(?:(earth|water|fire|wind|light|dark) )?[\w-]*\s?monster/i);
+      let synNext = '';
+      const dg = !lvNeed && s.location === LOC.HAND && ((c.textEn || '').match(/by discarding (?:1|one) (?:level (\d+) or higher )?(?:(earth|water|fire|wind|light|dark) )?[\w-]*\s?monster/i)
+        || (c.textEn || '').match(/by sending (?:1|one) ()()monster from your hand to the (?:gy|graveyard)/i));
       if (dg) {
         const minLv = +(dg[1] || 0), at = dg[2] ? dg[2].toUpperCase() : null;
         const cand = hand.filter((h) => h.code !== c.code && isMonster(h.c) && (h.level || h.c.level || 0) >= minLv && (!at || attrName(h.code) === at))
-          .sort((a, b) => cardPower(a.c, st) - cardPower(b.c, st))[0];
-        if (cand) { cost = ` Custo: descarte <b>${esc(cand.c.name)}</b>.`; spent.push(cand.code); costUse.push(use(cand.code, 'descarte', 'hand')); }
+          .sort((a, b) => (gyTrigger(b.c) - gyTrigger(a.c)) || cardPower(a.c, st) - cardPower(b.c, st))[0];
+        if (cand) {
+          const trig = gyTrigger(cand.c) ? ` Ele ativa no cemitério: ${/special summon \d+ "[^"]+" tokens?|special summon (?:2|two) .{0,20}tokens/i.test(cand.c.textEn) ? 'vira fichas em campo (material de Sincro)' : 'devolve carta pra sua mão'}.` : '';
+          if (isTuner(c.code)) {
+            const tok = (cand.c.textEn || '').match(/special summon (\d|two) .{0,30}tokens?"? \([^)]*level (\d+)/i);
+            const lv = new Set(me.monsters.filter((m) => m && m.faceup).map((m) => m.level || card(m.code).level));
+            if (tok) { const n = ({ two: 2 })[tok[1]] || +tok[1], l = +tok[2]; for (let k = 1; k <= n; k++) lv.add(l * k); }
+            const reach = synchroReach(c.code, [...lv], me.extra).sort((a, b) => synchroScore(b, st, null).score - synchroScore(a, st, null).score);
+            if (reach.length) { synNext = ` Depois faça Sincro: <b>${reach.slice(0, 3).map((x) => `${esc(x.name)}</b> (${x.atk})`).join(', <b>')}.`; }
+          }
+          cost = /by sending/i.test(dg[0]) ? ` Custo: mande <b>${esc(cand.c.name)}</b> da mão pro cemitério.${trig}` : ` Custo: descarte <b>${esc(cand.c.name)}</b>.${trig}`; spent.push(cand.code); costUse.push(use(cand.code, 'descarte', 'hand'));
+        }
       }
       const bg = (c.textEn || '').match(/by banishing (\d+) (earth|water|fire|wind|light|dark)(?: and (\d+) (earth|water|fire|wind|light|dark))? monsters? from your (?:gy|graveyard)/i);
       if (bg) {
@@ -2311,7 +2381,7 @@
         const uses = costAttr ? me.grave.filter((g) => isMonster(card(g)) && attrName(g) === costAttr.toUpperCase()).length : 0;
         rmTxt = ` Depois use o efeito${uses ? ` (até ${uses} vezes, banindo ${costAttr} do cemitério)` : ''}: ${rmA[0]}`;
       }
-      out.push(step(alone ? 'info' : rmTxt ? 'ativar' : 'especial', c.code, alone ? `<b>${esc(c.name)}</b> sozinha contra ${opSetN} cartas baixadas é o primeiro alvo de Buraco Sem Fundo e Prisão. Só invoque se for fazer mais coisa no turno.${cost}` : `<b>${esc(c.name)}</b>: entra sem gastar sua Normal Summon.${cost}${rmTxt}`, { use: alone ? [] : costUse }));
+      out.push(step(alone ? 'info' : rmTxt ? 'ativar' : 'especial', c.code, alone ? `<b>${esc(c.name)}</b> sozinha contra ${opSetN} cartas baixadas é o primeiro alvo de Buraco Sem Fundo e Prisão. Só invoque se for fazer mais coisa no turno.${cost}` : `<b>${esc(c.name)}</b>: entra sem gastar sua Normal Summon.${cost}${rmTxt}${synNext}`, { use: alone ? [] : costUse, ...(synNext ? { setup: true } : {}) }));
     }
     // o que vai pro cemitério como custo não pode ser a Normal Summon
     for (let i = sums.length - 1; i >= 0; i--) if (spent.filter((x) => x === sums[i].c.code).length >= hand.filter((h) => h.code === sums[i].c.code).length) sums.splice(i, 1);
@@ -2357,9 +2427,12 @@
     }
     // 4) Normal Summon
     const nsRevive = sums.filter((x) => !x.trib.length).map((x) => {
-      const m = (x.c.textEn || '').match(/when this card is normal summoned:? .{0,40}(?:target|select) 1 (?:level (\d+) or lower )?(?:"([^"]+)" )?monster in your (?:gy|graveyard)[^.]*special summon/i);
+      const m = (x.c.textEn || '').match(/when this card is normal summoned:? .{0,40}(?:target|select) 1 (?:level (\d+) or lower )?(?:"([^"]+)" )?monster (?:with (\d+) or less atk )?in your (?:gy|graveyard)[^.]*special summon/i);
       if (!m) return null;
-      const g = [...new Set(me.grave)].map(card).filter((y) => isMonster(y) && (!m[1] || y.level <= +m[1]) && (!m[2] || y.nameEn.includes(m[2]))).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
+      // prefere quem fecha Sincro com ele (nível do regulador + alvo = nível de um Sincro do Extra)
+      const exLv = new Set((me.extra || []).map((e) => Number((S.byCode.get(e) || {}).level) & 0xff));
+      const g = [...new Set(me.grave)].map(card).filter((y) => isMonster(y) && (!m[1] || y.level <= +m[1]) && (!m[2] || y.nameEn.includes(m[2])) && (!m[3] || (y.atk || 0) <= +m[3]))
+        .sort((a, b) => ((isTuner(x.c.code) && exLv.has(x.c.level + b.level) ? 1 : 0) - (isTuner(x.c.code) && exLv.has(x.c.level + a.level) ? 1 : 0)) || (gyTrigger(b) - gyTrigger(a)) || (b.atk || 0) - (a.atk || 0))[0];
       return g ? { x, g } : null;
     }).filter(Boolean)[0];
     if (line) {
@@ -2402,7 +2475,8 @@
         out.push(step('invocar', chosen.c.code, `<b>${esc(chosen.c.name)}</b> (${chosen.atk})${trib}${oppBest ? (chosen.boost ? `: sozinho não passa ${esc(card(oppBest.code).name)} (${oppBest.atk}), mas ${chosen.boost}` : `: passa ${esc(card(oppBest.code).name)} (${oppBest.atk})`) : ''}.`, { use: [use(chosen.c.code, 'invocar', 'hand'), ...(chosen.lv >= 5 ? chosen.trib : []).map((m) => use(m.code, 'tributo', 'field'))] }));
       } else if (nsRevive) {
         const { x, g } = nsRevive;
-        out.push(step('invocar', x.c.code, `Invoque <b>${esc(x.c.name)}</b> e use o efeito: traz <b>${esc(g.name)}</b> (${g.atk}) do cemitério${/defense position/i.test(x.c.textEn) ? ' em defesa' : ''}. São 2 monstros por uma Normal Summon.`, { use: [use(x.c.code, 'invocar', 'hand')] }));
+        const reachR = isTuner(x.c.code) ? synchroReach(x.c.code, [g.level], me.extra) : [];
+        out.push(step('invocar', x.c.code, `Invoque <b>${esc(x.c.name)}</b> e use o efeito: traz <b>${esc(g.name)}</b> (${g.atk}) do cemitério${/defense position/i.test(x.c.textEn) ? ' em defesa' : ''}. São 2 monstros por uma Normal Summon.${reachR.length ? ` Depois faça Sincro com os dois: <b>${reachR.slice(0, 3).map((y) => `${esc(y.name)}</b> (${y.atk})`).join(', <b>')}.` : ''}`, { use: [use(x.c.code, 'invocar', 'hand')] }));
       } else if (sums.some((x) => !x.trib.length && /when this card is normal summoned.{0,60}add .{0,60}from your deck/i.test(x.c.textEn))) {
         const x = sums.find((y) => !y.trib.length && /when this card is normal summoned.{0,60}add .{0,60}from your deck/i.test(y.c.textEn));
         out.push(step('invocar', x.c.code, `<b>${esc(x.c.name)}</b>: invoque pela busca (pega uma carta do deck quando entra)${oppBest ? `. Ele não passa ${esc(card(oppBest.code).name)} (${oppBest.atk}), então não ataque com ele` : ''}.`, { use: [use(x.c.code, 'invocar', 'hand')] }));
@@ -2453,6 +2527,13 @@
       if (L.equipNoAtk) parts.push(L.blockedSeq.size ? `${[...L.blockedSeq].map((q) => esc(card(me.monsters[q].code).name)).join(', ')} não pode atacar (equipado)` : L.blockAll ? 'seu monstro equipado não pode atacar' : `${L.equipNoAtk} monstro(s) seu(s) equipado(s) não pode(m) atacar`);
       const burnTrapNote = burnDeck(st) && L.oppTargets.some((x) => x.k.trapLock) ? ' No seu deck de queima isso trava quase tudo: tire primeiro (tributo no campo dele, remoção ou Tufão/Tempestade) e segure ataques com monstros e magias até destravar.' : '';
       out.push(step('aviso', L.src[0], `Trava dele (${L.src.map((c) => esc(card(c).name)).join(', ')}): ${parts.join('; ')}.${(L.atkCap != null || L.lvCap != null) && !L.noAttack ? (can.length ? ` Pode atacar: ${can.join(', ')}.` : ' Invoque um monstro pequeno pra atacar.') : ''} Prioridade: tirar essa carta (Tufão, Tempestade, remoção).${burnTrapNote}`));
+    }
+    // 4a) monstro que nega a 1ª ativação de cada corrente, de qualquer jogador (Light and Darkness Dragon)
+    {
+      const negAll = (m) => m && m.faceup && m.known && /when a spell card, trap card, or monster effect is activated:.{0,80}that activation is negated/i.test(normText(card(m.code).textEn || '')) && !/your opponent activates/i.test(card(m.code).textEn || '');
+      const mine = me.monsters.find(negAll), theirs = op.monsters.find(negAll);
+      if (mine) out.push(step('aviso', mine.code, `Seu <b>${esc(card(mine.code).name)}</b> nega a 1ª ativação de cada corrente, <b>inclusive as suas</b> (e perde 500). Antes de uma jogada importante, ative primeiro uma carta barata pra gastar o efeito dele.`));
+      if (theirs) out.push(step('aviso', theirs.code, `O <b>${esc(card(theirs.code).name)}</b> dele nega a 1ª ativação de cada corrente (e perde 500 cada vez). Ative primeiro uma carta barata; a importante vem em seguida.`));
     }
     // 4b) defesa: monstro meu em ataque que perde pro ataque dele no próximo turno
     {
@@ -2596,6 +2677,13 @@
         return ` — escolha a ${pos}ª opção${txt}.${bad}`;
       };
       const onMyBack = raw.location === LOC.SZONE;
+      if (/would destroy (?:2|two) or more cards you control: negate/i.test(normText(c.textEn || ''))) {
+        const mass = ev && ev.kind === 'activate' && ev.player === opp() && /destroy all|destroy as many/i.test(normText(ev.card.textEn || ''));
+        const mine = me0 => me0.monsters.filter(Boolean).length + me0.spells.filter(Boolean).length;
+        if (mass && mine(st.players[S.me]) >= 2) out.push(step('ativar', c.code, `<b>${esc(c.name)}</b>${optHint()}: nega a <b>${esc(ev.card.name)}</b> dele, que destruiria suas cartas${/stardust dragon/i.test(c.textEn) ? ', e ainda invoca Stardust Dragon do Extra' : ''}.`));
+        else out.push(step('info', c.code, `<b>${esc(c.name)}</b>: guarde pra quando ele tentar destruir 2 ou mais cartas suas de uma vez.`));
+        continue;
+      }
       const negates = /negate the (summon|activation)|negate the summon or activation/i.test(c.textEn);
       if (negates && ev && ev.player === opp()) {
         const lp = st.players[S.me].lp;
@@ -2945,11 +3033,11 @@
         const rvReady = rv && me.grave.some((g) => card(g).nameEn === rv);
         const plague = /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(c.textEn || '');
         const fromGY = /special summon this card (?:\(from your hand or (?:gy|graveyard)\)|from your hand or (?:gy|graveyard)|from your (?:gy|graveyard))/i.test(c.textEn || '');
-        const gyBonus = toGY ? (rvReady ? 6000 : rv ? 1500 : plague ? 2500 : fromGY ? 2200 : graveEffect(c) ? 1800 : 0) + (isMonster(c) ? 0 : -500) : 0;
+        const gyBonus = toGY ? (rvReady ? 6000 : rv ? 1500 : plague ? 2500 : gyTrigger(c) ? 2400 : fromGY ? 2200 : graveEffect(c) ? 1800 : 0) + (isMonster(c) ? 0 : -500) : 0;
         return { c, sync, tuner, rvReady, toGY, sc: gyBonus + (sync ? 3000 : tuner ? 500 : 0) + (handEffect(c) ? -400 : 0) + (toGY ? 0 : cardPower(c, st)) };
       }).sort((a, b) => b.sc - a.sc);
       const b = scored[0];
-      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place (?:1|one) card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.toGY && /special summon this card .{0,30}(gy|graveyard)/i.test(b.c.textEn || '') ? 'no cemitério ele pode voltar pro campo pelo próprio efeito' : b.toGY && reviveTarget(b.c) ? `no cemitério ele traz o ${esc(reviveTarget(b.c))} de volta quando sair do campo` : b.toGY ? 'é o que rende mais no cemitério' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
+      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place (?:1|one) card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.toGY && /special summon this card .{0,30}(gy|graveyard)/i.test(b.c.textEn || '') ? 'no cemitério ele pode voltar pro campo pelo próprio efeito' : b.toGY && reviveTarget(b.c) ? `no cemitério ele traz o ${esc(reviveTarget(b.c))} de volta quando sair do campo` : b.toGY && gyTrigger(b.c) ? 'o efeito dele ativa assim que chega no cemitério' : b.toGY ? 'é o que rende mais no cemitério' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
       const out = [step('material', b.c.code, `Pegue <b>${esc(b.c.name)}</b>: ${why}.`)];
       const kept = scored.find((x) => handEffect(x.c));
       if (kept && kept !== b) out.push(step('info', kept.c.code, `<b>${esc(kept.c.name)}</b> rende mais na mão (efeito da mão); deixe no deck pra comprar depois.`));
@@ -2963,8 +3051,19 @@
       const toTop = S.myAct && /top of (your |the )?deck/i.test(card(S.myAct).textEn || '');
       if (d) return [step('material', d.set[0].c.code, `${toTop ? 'Devolva pro topo do deck' : 'Descarte'} <b>${d.set.map((x) => esc(x.c.name)).join(' + ')}</b>: ${d.set.some((x) => reviveNames0(st).has(x.c.nameEn)) && !toTop ? 'no cemitério ele pode ser trazido de volta' : 'é o que menos faz falta agora'}${d.set.some((x) => graveEffect(x.c) && !missesAsCost(x.c)) && !toTop ? ' (e tem efeito no cemitério)' : ''}.${!toTop && (st.players[S.me].hand || []).some((h) => missesAsCost(card(h.code))) ? ' Não descarte quem tem efeito "quando for pro cemitério": como custo ele perde o momento.' : ''}`)];
     }
-    // 2) alvo de efeito meu que destrói/devolve/bane: escolhe a melhor carta dele (nunca minha)
     const act = S.myAct ? card(S.myAct) : null;
+    // 1c) devolver monstros do cemitério pro deck (Pot of Avarice): Sincro/Fusão voltam pro Extra, guarde o melhor pra reviver
+    const shuf = act && normText(act.textEn || '').match(/target (\d+) monsters in your gy; shuffle/i);
+    if (shuf && cand.every((x) => x.controller === S.me && x.location === LOC.GRAVE)) {
+      const n = +shuf[1];
+      const uniq = cand.map((x) => card(x.code));
+      const isEx = (c) => (c.type & (TYPE.SYNCHRO | TYPE.FUSION)) !== 0;
+      const keepBest = uniq.filter((c) => !isEx(c)).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
+      const rank = (c) => (isEx(c) ? 0 : gyTrigger(c) ? 1000 : isTuner(c.code) ? 2000 : 3000 + (c.atk || 0)) + (keepBest && c === keepBest ? 9000 : 0);
+      const pick = uniq.slice().sort((a, b) => rank(a) - rank(b)).slice(0, n);
+      return [step('material', pick[0].code, `Devolva <b>${pick.map((c) => esc(c.name)).join(', ')}</b>.${pick.some(isEx) ? ' Os Sincros voltam pro Extra Deck e dá pra invocar de novo.' : ''}${keepBest && !pick.includes(keepBest) ? ` Deixe <b>${esc(keepBest.name)}</b> no cemitério pra reviver depois.` : ''}`)];
+    }
+    // 2) alvo de efeito meu que destrói/devolve/bane: escolhe a melhor carta dele (nunca minha)
     const theirs = cand.filter((x) => x.controller !== S.me);
     const mine = cand.filter((x) => x.controller === S.me);
     if (act && theirs.length && /destroy|banish|return .* to the hand|negate/i.test(act.textEn)) {
