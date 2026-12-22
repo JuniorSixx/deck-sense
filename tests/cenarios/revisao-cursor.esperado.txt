@@ -10,6 +10,6 @@ invocar | Machina Gearframe (1800): sozinho não passa Brionac, Dragon of the Ic
 depois | Depois vá pra Batalha:
 atacar | Machina Fortress (2500) ataca Brionac, Dragon of the Ice Barrier (ATK 2300) · 200 de dano.
 depois | Com o campo dele limpo, Machina Gearframe ataca direto: 1800 de dano (2000 somando as batalhas).
-tempo ms 7
+rapido (<500ms): true
 
 ### lado manual errado: manual= false trusted= true aviso= false

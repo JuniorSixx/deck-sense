@@ -37,7 +37,7 @@ C(5556499).desc='Select 1 card your opponent controls and destroy it. Return 1 m
 S.turnPlayer=1;S.phase=4;S.lastEvent=null;S.attackedSeqs=new Set();
 S.state={players:[{...opEmpty,monsters:[mon(50321796,0),null,null,null,null],spells:[null]},{lp:6000,monsters:[null,null,null,null,null],spells:[null],grave:[],removed:[],hand:H([5556499,42940404,65192027,42940404,42940404,42940404,42940404,42940404,42940404,42940404,42940404,42940404,42940404,42940404])}]};
 S.prompt={type:11,player:1,summons:[mk(42940404,1)],special_summons:[mk(5556499,0)],pos_changes:[],monster_sets:[mk(42940404,1)],spell_sets:[],activates:[],to_bp:true};
-const t0=Date.now();show('texto antigo Select 1 + mao de 14');console.log('tempo ms',Date.now()-t0);
+const t0=Date.now();show('texto antigo Select 1 + mao de 14');console.log('rapido (<500ms):',Date.now()-t0<500);
 // lado manual errado: o lado escolhido joga sem clique seu -> desfaz
 S.manualMe=true;S.me=0;S.meConfirmed=false;S.meZ=0;S.meStrong=[false,false];
 window.__DA_VOTE(0,-2);
