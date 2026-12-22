@@ -2,4 +2,5 @@
 ### Giant Trunade contra Messenger of Peace + 2 baixadas
 ativar | Giant Trunade: Devolve 3 carta(s) dele pra mão, incluindo a que trava o seu ataque. Ele pode baixar de novo depois: use antes de atacar e ataque no mesmo turno.
 aviso | Trava dele (Messenger of Peace): só monstro com menos de 1500 de ATK ataca. Invoque um monstro pequeno pra atacar. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
-depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+depois | Depois vá pra Batalha:
+atacar | Machina Fortress ataca direto (2500).

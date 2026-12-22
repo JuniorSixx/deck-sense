@@ -1,0 +1,9 @@
+
+### D.D. Crow em resposta a Pot of Avarice
+ativar | D.D. Crow: ative em resposta à Pot of Avarice e bana o alvo no cemitério dele pra frustrar o efeito.
+
+### D.D. Crow em resposta a Vayu no cemiterio
+ativar | D.D. Crow: ative em resposta à Blackwing - Vayu the Emblem of Honor e bana o alvo no cemitério dele pra frustrar o efeito.
+
+### D.D. Crow em resposta a Heavy Storm (guardar)
+info | D.D. Crow: guarde pra quando ele ativar efeito que use o cemitério (reviver, buscar ou efeito no cemitério).

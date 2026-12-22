@@ -1,5 +1,5 @@
 
 ### Smashing Ground na mao contra Cyber Dragon
 ativar | Smashing Ground: Destrói Cyber Dragon (o de maior DEF dele, não tem escolha).
-depois | Não tem ataque bom neste turno: termine o turno sem atacar.
-aviso | Nenhum monstro seu passa Cyber Dragon (ATK 2100). Não ataque ele.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Shura the Blue Flame ataca direto (1800).

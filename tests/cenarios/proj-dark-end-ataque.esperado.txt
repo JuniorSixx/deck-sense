@@ -1,0 +1,6 @@
+
+### Dark End Dragon usa efeito (-500 -> 2100) e fecha letal
+ativar | Dark End Dragon: Manda pro cemitério Cyber Dragon. O seu Dark End Dragon perde 500 de ATK/DEF.
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 2100 e ele tem 2000 LP.
+atacar | Dark End Dragon ataca direto (2100).

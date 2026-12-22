@@ -1,0 +1,6 @@
+
+### Limiter Removal com monstro dele em campo (letal 6700)
+ativar | Limiter Removal: É letal: dobra Machina Fortress (5000), Cyber Dragon (4200). Ative na Main 1 e ataque com tudo. Eles são destruídos no fim do turno.
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon (4200) ataca Stardust Dragon (ATK 2500) · 1700 de dano.
+letal | Com o campo dele limpo, Machina Fortress ataca direto: 5000 de dano (6700 somando as batalhas), ele tem 6000 LP.

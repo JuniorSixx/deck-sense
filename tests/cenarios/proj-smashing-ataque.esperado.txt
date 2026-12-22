@@ -1,0 +1,6 @@
+
+### Smashing Ground + ataque (tira Stardust, bate no Paladin + direto)
+ativar | Smashing Ground: Destrói Stardust Dragon (o de maior DEF dele, não tem escolha).
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Shura the Blue Flame (1800) ataca Amazoness Paladin (ATK 1700) · 100 de dano.
+depois | Com o campo dele limpo, Blackwing - Bora the Spear ataca direto: 1700 de dano (1800 somando as batalhas).

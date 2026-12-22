@@ -21,8 +21,8 @@ especial | Sincro: Mist Wurm (2500): devolve 3 carta(s) dele pra mão, passa Ama
 especial | Ou Blackwing - Silverwind the Ascendant (2800): destrói 1 monstro(s) dele (mas aí não tem Batalha), passa Amazoness Paladin. Use Blackwing - Blizzard the Far North + Blackwing - Kalut the Moon Shadow + Blackwing - Kalut the Moon Shadow.
 info | Outros Sincro possíveis agora: Blackwing Armor Master, Red Dragon Archfiend, Stardust Dragon, Black Rose Dragon.
 depois | Depois vá pra Batalha:
-atacar | Blackwing - Shura the Blue Flame (2000) ataca Amazoness Paladin (ATK 1700) · 300 de dano.
-letal | Com o campo dele limpo, Blackwing - Blizzard the Far North, Blackwing - Kalut the Moon Shadow, Blackwing - Kalut the Moon Shadow, Blackwing - Sirocco the Dawn atacam direto: 6900 de dano (7200 somando as batalhas), ele tem 700 LP.
+atacar | Blackwing - Sirocco the Dawn (2200) ataca Amazoness Paladin (ATK 1700) · 500 de dano.
+letal | Com o campo dele limpo, Blackwing - Kalut the Moon Shadow, Mist Wurm atacam direto: 4100 de dano (4600 somando as batalhas), ele tem 700 LP.
 
 ### escolher regulador (Mist Wurm)
 material | Escolha Blackwing - Blizzard the Far North (nível 2, 1500 ATK).
@@ -83,8 +83,8 @@ ativar | Icarus Attack: Destrói Yubel (não dá pra tirar em batalha). Cuidado:
 especial | Sincro: Stardust Dragon (2500): protege contra destruição. Use Blackwing - Blizzard the Far North + Brionac, Dragon of the Ice Barrier. Use o efeito de Brionac, Dragon of the Ice Barrier antes.
 especial | Ou Thought Ruler Archfiend (2700). Use Blackwing - Blizzard the Far North + Brionac, Dragon of the Ice Barrier. Use o efeito de Brionac, Dragon of the Ice Barrier antes.
 guardar | Gorz the Emissary of Darkness: o efeito é usado da mão, guarde pra hora certa. Ele só entra se você não tiver nenhuma carta no campo: cada carta que você baixa desliga ele.
-depois | Não tem ataque bom neste turno: termine o turno sem atacar.
-aviso | Não ataque Yubel: quando é atacado, você toma dano igual ao ATK do seu atacante e ele não morre. Tire ele com efeito (devolver pra mão, banir).
+depois | Depois vá pra Batalha:
+atacar | Stardust Dragon ataca direto (2500).
 
 ### Batalha contra Encarnação do Terror
 aviso | Não ataque Yubel - Terror Incarnate: quando é atacado, você toma dano igual ao ATK do seu atacante e ele não morre. Tire ele com efeito (devolver pra mão, banir).
@@ -129,6 +129,7 @@ aviso | Trava dele (Messenger of Peace): só monstro com menos de 1500 de ATK at
 baixar | Bottomless Trap Hole: pega o próximo monstro que ele invocar.
 depois | Depois vá pra Batalha:
 atacar | Blackwing - Kalut the Moon Shadow ataca direto (1400).
+atacar | Blackwing - Shura the Blue Flame ataca direto (1800).
 
 ### Jinzo
 aviso | Trava dele (Jinzo): suas armadilhas não ativam. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
@@ -176,8 +177,9 @@ info | Chimeratech Fortress Dragon: não vale agora. Usaria Jinzo + Cyber Dragon
 ativar | Dark Armed Dragon: entra sem gastar sua Normal Summon. Depois use o efeito (até 3 vezes, banindo DARK do cemitério): Destrói Dunames Dark Witch.
 aviso | Trava dele (Mask of the Accursed): 1 monstro(s) seu(s) equipado(s) não pode(m) atacar. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
 depois | Depois vá pra Batalha:
-atacar | Cyber Dragon (2100) ataca Dunames Dark Witch (ATK 1800) · 300 de dano.
-depois | Com o campo dele limpo, Jinzo, Dark Armed Dragon atacam direto: 5200 de dano (5500 somando as batalhas).
+atacar | Cyber Dragon ataca direto (2100).
+atacar | Jinzo ataca direto (2400).
+atacar | Dark Armed Dragon ataca direto (2800).
 
 ### Jinzo com Mascara (equip rastreado)
 ativar | Mystical Space Typhoon: Destrua Mask of the Accursed: é ela que trava o seu jogo.
@@ -185,8 +187,8 @@ especial | Chimeratech Fortress Dragon: usando Jinzo + Cyber Dragon, entra com 2
 ativar | Dark Armed Dragon: entra sem gastar sua Normal Summon. Depois use o efeito (até 3 vezes, banindo DARK do cemitério): Destrói Dunames Dark Witch.
 aviso | Trava dele (Mask of the Accursed): Jinzo não pode atacar (equipado). Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
 depois | Depois vá pra Batalha:
-atacar | Cyber Dragon (2100) ataca Dunames Dark Witch (ATK 1800) · 300 de dano.
-depois | Com o campo dele limpo, Dark Armed Dragon ataca direto: 2800 de dano (3100 somando as batalhas).
+atacar | Chimeratech Fortress Dragon ataca direto (2000).
+atacar | Dark Armed Dragon ataca direto (2800).
 
 ### Regressado sozinho
 baixar | Baixe Jinzo - Returner em defesa (DEF 1400): com 600 de ATK ele só serve de escudo; o efeito dele só vale com o Jinzo no cemitério.

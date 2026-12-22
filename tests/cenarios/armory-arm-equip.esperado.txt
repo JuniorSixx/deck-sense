@@ -1,0 +1,11 @@
+
+### Armory Arm + Shura contra Stardust Dragon (equipa e passa)
+ativar | Armory Arm: Equipe em Blackwing - Shura the Blue Flame (+1000 ATK → 2800) + dano igual ao ATK do monstro destruído: assim ele passa o monstro dele.
+depois | Depois vá pra Batalha:
+atacar | Blackwing - Shura the Blue Flame (2800) ataca Stardust Dragon (ATK 2500) · 300 de dano.
+
+### Armory Arm + Shura contra campo vazio (nao equipa)
+info | Armory Arm: Atacar com os monstros separados dá mais dano agora. Deixe ele em campo.
+depois | Depois vá pra Batalha:
+atacar | Armory Arm ataca direto (1800).
+atacar | Blackwing - Shura the Blue Flame ataca direto (1800).
