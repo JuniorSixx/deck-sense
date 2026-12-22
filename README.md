@@ -64,6 +64,8 @@ A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK, 
 
 ## Testes
 
+Replay de duelo real: exporte os registros na aba Partida e rode `node tests/replay.js registros.json` (ou com `--gerar-cenario tests/cenarios/x.js` pra virar teste).
+
 Precisa do Node 18 ou mais novo. Na pasta do projeto:
 
 ```

@@ -281,7 +281,69 @@
     }
   }
   function startRec() {
-    S.rec = { id: Date.now(), inicio: new Date().toISOString(), versao: 1, eu: null, oponente: '', meuDeck: null, eventos: [], decisoes: [], resultado: null };
+    S.rec = { id: Date.now(), inicio: new Date().toISOString(), versao: 2, eu: null, oponente: '', meuDeck: null, meuDeckCodes: null, eventos: [], decisoes: [], resultado: null };
+  }
+  function sanitizeItem(x) {
+    if (!x || typeof x !== 'object') return null;
+    const hide = hiddenOpp(x);
+    const out = { code: hide ? 0 : (x.code || 0) };
+    if (x.controller != null) out.controller = x.controller;
+    if (x.location != null) out.location = x.location;
+    if (x.sequence != null) out.sequence = x.sequence;
+    if (x.position != null) out.position = x.position;
+    const desc = x.description ?? x.desc;
+    if (desc != null && desc !== 0) out.description = desc;
+    return out;
+  }
+  function sanitizePrompt(m) {
+    if (!m || typeof m !== 'object') return null;
+    const out = { type: m.type, player: m.player };
+    for (const k of ['code', 'to_bp', 'to_ep', 'can_battle_phase', 'min', 'max', 'amount', 'options']) if (m[k] != null) out[k] = m[k];
+    for (const k of ['summons', 'special_summons', 'monster_sets', 'spell_sets', 'activates', 'pos_changes', 'chains', 'selects', 'selects_must', 'select_cards', 'unselect_cards', 'attacks', 'attackable']) {
+      if (Array.isArray(m[k])) out[k] = m[k].map(sanitizeItem).filter(Boolean);
+    }
+    return out;
+  }
+  function snapshotOf(st, m) {
+    if (!st || !trusted()) return null;
+    const players = [0, 1].map((p) => {
+      const P = st.players[p];
+      if (!P) return null;
+      const mine = p === S.me;
+      const monsters = (P.monsters || []).map((x) => {
+        if (!x) return null;
+        if (mine || (x.known && x.faceup)) return { seq: x.seq, faceup: !!x.faceup, atkPos: !!x.atkPos, known: true, code: x.code || 0, atk: x.atk, def: x.def, level: x.level };
+        return { seq: x.seq, faceup: false, atkPos: !!x.atkPos, known: false, code: 0, atk: null, def: null, level: null };
+      });
+      const spells = (P.spells || []).map((x) => {
+        if (!x) return null;
+        if (mine || (x.known && x.faceup)) return { seq: x.seq, faceup: !!x.faceup, known: true, code: x.code || 0 };
+        return { seq: x.seq, faceup: false, known: false, code: 0 };
+      });
+      return {
+        lp: P.lp, deckSize: P.deckSize, handSize: P.handSize, graveSize: P.graveSize, banishSize: P.banishSize, extraSize: P.extraSize,
+        monsters, spells, grave: (P.grave || []).slice(), removed: (P.removed || []).slice(),
+        ...(mine && P.hand ? { hand: P.hand.map((h) => ({ code: h.code, atk: h.atk, def: h.def, level: h.level })) } : {}),
+        ...(mine && P.extra ? { extra: P.extra.slice() } : {}),
+      };
+    });
+    const ev0 = S.lastEvent;
+    let lastEvent = null;
+    if (ev0) {
+      if (ev0.kind === 'attack') lastEvent = { kind: 'attack', player: ev0.player, attacker: ev0.attacker || null, target: ev0.target || null, turn: ev0.turn, phase: ev0.phase };
+      else if (ev0.faceDown) lastEvent = { kind: ev0.kind, player: ev0.player, faceDown: true };
+      else if (ev0.card && ev0.card.code) lastEvent = { kind: ev0.kind, player: ev0.player, code: ev0.card.code, fromGrave: !!ev0.fromGrave };
+    }
+    return {
+      ctx: {
+        me: S.me, turn: S.turn, turnPlayer: S.turnPlayer, phase: S.phase,
+        chainLen: S.chainLen || 0, chainCodes: (S.chainCodes || []).slice(),
+        myAct: S.myAct || null, lastEvent,
+        attackedSeqs: [...(S.attackedSeqs || [])],
+      },
+      state: { players },
+      prompt: sanitizePrompt(m),
+    };
   }
   function finishRec(resultado) {
     const r = S.rec;
@@ -339,8 +401,10 @@
     if (!S.rec.meuDeck && st && st.players[S.me].deck) {
       const me = st.players[S.me];
       const cnt = {};
-      for (const c of [...me.deck, ...(me.hand || []).map((h) => h.code), ...me.grave]) { const n = card(c).name; cnt[n] = (cnt[n] || 0) + 1; }
+      const allCodes = [...me.deck, ...(me.hand || []).map((h) => h.code), ...me.grave].sort((a, b) => a - b);
+      for (const c of allCodes) { const n = card(c).name; cnt[n] = (cnt[n] || 0) + 1; }
       S.rec.meuDeck = cnt;
+      S.rec.meuDeckCodes = allCodes;
     }
     if (S.rec.decisoes.length >= 400) return;
     S.rec.decisoes.push({
@@ -352,6 +416,7 @@
       sugestao: adviceText(S.lastAdvice),
       jogou: describeResponse(m, big(resp)),
       resposta: big(resp),
+      snap: snapshotOf(st, m),
     });
   }
   const seen = (p, code, how) => {
@@ -503,17 +568,43 @@
   const isHandTrapOnly = (c) => handEffect(c) && (c.atk || 0) <= 500 && (c.def || 0) <= 500;
   const isAttackBanishDraw = (c) => isMonster(c) && /targeted for an attack.{0,40}banish this card.{0,40}draw 1 card.{0,30}end the battle phase/i.test(c.textEn || '');
   const isBanishTwoDraw = (c) => isMonster(c) && /target 1 face-up monster you control and this card.{0,40}banish both.{0,40}draw 2 cards/i.test(c.textEn || '');
+  // normaliza variações antigas e novas do texto em inglês (pré-PSCT vs PSCT)
+  const normText = (t) => String(t || '')
+    .replace(/\bLife Points\b/gi, 'LP')
+    .replace(/\bpoints of damage\b/gi, 'damage')
+    .replace(/\bremove from play\b|\bremoved from play\b/gi, 'banish')
+    .replace(/\bGraveyard\b/gi, 'GY')
+    .replace(/\bhis\/her side of the field\b|\bhis side of the field\b/gi, 'their field')
+    .replace(/\byour opponent'?s side of the field\b/gi, "your opponent's field");
+  const isLossBulletEn = (b) => /banish this card.{0,80}(?:top of your deck|place .{0,40}on (?:the )?top)/i.test(normText(b)) && !/\bdraw\b|special summon|destroy|opponent/i.test(b);
+  // divide carta com vários efeitos (●) em lista estruturada, casando EN e PT pelo índice
+  const cardBullets = (c) => {
+    const en = (c && c.textEn || '').split('●').slice(1);
+    const pt = (c && c.text || '').split('●').slice(1);
+    return en.map((rawEn, idx) => {
+      const txt = (pt.length === en.length ? pt[idx] : rawEn).trim().replace(/\s+/g, ' ');
+      return { idx, num: idx + 1, en: rawEn.trim(), pt: txt.length > 120 ? txt.slice(0, 117) + '…' : txt, isLoss: isLossBulletEn(rawEn) };
+    });
+  };
+  // mapeia a descrição do ocgcore (code*16 + índice do efeito) pro ● exato da carta
+  const effectFromDesc = (c, desc) => {
+    const d = Number(desc);
+    if (!c || !c.code || !d || d < 16) return null;
+    if (Math.floor(d / 16) !== Number(c.code)) return null;
+    const idx = d % 16;
+    const bs = cardBullets(c);
+    return bs[idx] || null;
+  };
   // carta com vários efeitos (●): devolve o texto em PT do efeito que casa com reEn, pra pessoa achar a opção certa no jogo
   const bulletPt = (c, reEn) => {
-    const en = (c.textEn || '').split('●').slice(1), pt = (c.text || '').split('●').slice(1);
-    const i = en.findIndex((b) => reEn.test(b));
-    if (i < 0) return '';
-    const b = (pt.length === en.length ? pt[i] : en[i]).trim().replace(/\s+/g, ' ');
-    return b.length > 120 ? b.slice(0, 117) + '…' : b;
+    const hit = cardBullets(c).find((b) => reEn.test(b.en) || reEn.test(normText(b.en)));
+    return hit ? hit.pt : '';
   };
   // efeito que só bane carta sua e devolve carta da mão pro deck: perde carta, nunca sugerir
-  const lossBullet = (c) => bulletPt(c, /banish this card.{0,80}(?:top of your deck|place .{0,40}on (?:the )?top)/i);
+  const lossBullet = (c) => { const hit = cardBullets(c).find((b) => b.isLoss); return hit ? hit.pt : ''; };
   const isHandResetFlip = (c) => isMonster(c) && (Number((S.byCode.get(c.code) || {}).type) & TYPE.FLIP) !== 0 && /both players discard their entire hands?,? then draw (\d+)/i.test(c.textEn || '');
+  const isDefenseTokens = (c) => !isMonster(c) && /special summon (\d|two|three|four) .{0,40}tokens?.{0,60}defense position/i.test(normText(c.textEn || '')) && !/opponent'?s field/i.test(normText(c.textEn || ''));
+  const isSearchOnFieldGY = (c) => isMonster(c) && /(?:sent|goes) from the field to the gy.{0,40}add 1 .*monster.*from your deck to your hand/i.test(normText(c.textEn || ''));
   // efeito no cemitério (Vayu, Plaguespreader…): prefere cemitério a banir
   const graveEffect = (c) => textHas(c, /(if|while) this card is in (the|your) (graveyard|gy)|this card in your (graveyard|gy)|banish this card from your (graveyard|gy)|remove (this card in your graveyard|this card from your graveyard) from play|remove from play this card/i);
 
@@ -636,6 +727,13 @@
     const oppMon = op.monsters.filter(Boolean).length, myMon = me.monsters.filter(Boolean).length;
     const oppST = op.spells.filter(Boolean).length, mySet = me.spells.filter((s) => s && !s.faceup).length;
     const gy = [...me.grave, ...op.grave].map(card).filter(isMonster).sort((a, b) => b.atk - a.atk);
+    const eff = effectFromDesc(c, ctx.desc);
+    // efeito mapeado pela description do ocgcore que só perde carta: nunca sugerir esta entrada
+    if (eff && eff.isLoss) return ['', -2];
+    if (isDefenseTokens(c)) {
+      const inHand = (me.hand || []).some((h) => h.code === c.code);
+      return [inHand ? 'Baixe e guarde pro turno dele: use no fim do turno dele (4 escudos sem travar suas invocações) ou pra segurar um ataque direto.' : 'Guarde armada pro fim do turno dele (4 escudos pro próximo turno) ou pra segurar um ataque direto.', 0];
+    }
     if (burnDeck(st) && !isMonster(c)) {
       if (locks(st).trapLock && isTrap(c)) return [`Travada por ${esc(card(locks(st).trapSrc).name)}: armadilha não ativa até tirar a trava.`, 0];
       const b = burnInfo(c);
@@ -657,9 +755,11 @@
       }
     }
     if (isBanishTwoDraw(c)) {
-      const draw2 = bulletPt(c, /banish both.{0,40}draw 2/i);
+      if (eff && !/banish both.{0,40}draw 2/i.test(normText(eff.en))) return ['', -2];
+      const draw2 = (eff && eff.pt) || bulletPt(c, /banish both.{0,40}draw 2/i);
       const loss = lossBullet(c);
-      const avoid = loss ? ` <b>Não</b> escolha o efeito «${esc(loss)}»: ele só bane carta sua.` : '';
+      const optLabel = eff && ctx.sameTotal > 1 ? `a ${ctx.sameIdx}ª opção («${esc(draw2)}»)` : `«${esc(draw2 || 'banir os dois e comprar 2')}»`;
+      const avoid = loss ? ` <b>Não</b> escolha ${ctx.lossIdx && ctx.sameTotal > 1 ? `a ${ctx.lossIdx}ª opção (` : 'o efeito '}«${esc(loss)}»${ctx.lossIdx && ctx.sameTotal > 1 ? ')' : ''}: ele só bane carta sua.` : '';
       let skippedSelf = false;
       const allies = me.monsters.filter((m) => {
         if (!m || !m.faceup) return false;
@@ -671,7 +771,7 @@
       if (allies.length && oppAtk >= me.lp) return [`Não use agora: sem <b>${esc(c.name)}</b> e <b>${esc(card(allies[0].code).name)}</b> em campo, os ataques dele (${oppAtk}) passam do seu LP (${me.lp}). Deixe os dois segurando.${avoid}`, -1];
       if (allies.length) {
         const pick = allies.find((m) => !threatInfo(m.code).noBattle && ((m.atk || 0) <= 1000 || ((Number((S.byCode.get(m.code) || {}).type) & TYPE.TOKEN) !== 0) || m.code === c.code));
-        if (pick) return [`Na lista de efeitos, escolha «${esc(draw2 || 'banir os dois e comprar 2')}» e marque <b>${esc(card(pick.code).name)}</b> como o outro monstro: compra 2 cartas.${avoid}`, 2.4];
+        if (pick) return [`Na lista de efeitos, escolha ${optLabel} e marque <b>${esc(card(pick.code).name)}</b> como o outro monstro: compra 2 cartas.${avoid}`, 2.4];
         return [`Não vale banir <b>${esc(card(allies[0].code).name)}</b> agora: guarde <b>${esc(c.name)}</b> em campo pra encerrar a Battle Phase quando ele atacar.${avoid}`, -1];
       }
       return [`Sem outro monstro seu em campo, não ative agora: deixe ele em campo pra quando ele atacar (bane, compra 1 e encerra a Battle Phase).${avoid}`, -1];
@@ -959,35 +1059,52 @@
   function burnInfo(c) {
     if (!c || !c.code || isMonster(c)) return {};
     if (burnMemo.has(c.code)) return burnMemo.get(c.code);
-    const t = c.textEn || ''; let m; const r = {};
-    // aceita texto novo e antigo ("points of damage", "his/her side of the field")
-    const D = String.raw`(\d+) (?:points of )?damage to (?:your|the) opponent(?:'s life points)? for each`;
+    const t = normText(c.textEn || ''); let m; const r = {};
+    // aceita texto novo e antigo (normalizado por normText: "points of damage", "his/her side of the field", "Life Points")
+    const D = String.raw`(\d+) damage to (?:your|the) opponent(?:'s lp)? for each`;
     const each = t.match(new RegExp(D + String.raw` (.{0,90})`, 'i'));
     if (each) {
       const what = each[2].toLowerCase();
       if (/chain link/.test(what)) r.perLink = +each[1];
       else if (/^card/.test(what) && /hand/.test(what) && /field|control/.test(what)) r.perOppCard = +each[1];
       else if (/^effect monster/.test(what)) r.perEffMon = +each[1];
-      else if (/^(?:face-up )?monster/.test(what) && /(they|your opponent|he|she|his(?:\/her)?) control|opponent'?s? (?:side of the )?field|their (?:side of the )?field/.test(what)) r.perOppMon = +each[1];
+      else if (/^(?:face-up )?monster/.test(what) && /(they|your opponent|he|she|his(?:\/her)?) control|opponent'?s? field|their field/.test(what)) r.perOppMon = +each[1];
     }
     if (r.perLink || r.perOppCard || r.perEffMon || r.perOppMon) {}
-    else if (/attack/i.test(t) && /inflict damage to (?:your|the) opponent(?:'s life points)? equal to (?:its|the attacking monster'?s|that monster'?s|the atk of)/i.test(t)) r.reflect = true;
+    else if (/attack/i.test(t) && /inflict damage to (?:your|the) opponent(?:'s lp)? equal to (?:its|the attacking monster'?s|that monster'?s|the atk of)/i.test(t)) r.reflect = true;
     else if (/opponent takes the battle damage you would have taken|battle damage you would (?:have )?taken?.{0,40}(?:your opponent takes|to your opponent) instead/i.test(t)) r.swap = true;
-    else if ((m = t.match(/inflict (\d+) (?:points of )?damage to (?:your|the) opponent/i))) r.fixed = +m[1];
-    if ((m = t.match(/special summon (\d|two|three) .{0,40}tokens?.{0,80}(?:on|to) your opponent'?s (?:side of the )?field/i))) r.oppTokens = ({ two: 2, three: 3 })[m[1].toLowerCase()] || +m[1];
+    else if ((m = t.match(/inflict (\d+) damage to (?:your|the) opponent/i))) r.fixed = +m[1];
+    if ((m = t.match(/special summon (\d|two|three) .{0,40}tokens?.{0,80}(?:on|to) your opponent'?s field/i))) r.oppTokens = ({ two: 2, three: 3 })[m[1].toLowerCase()] || +m[1];
+    else if ((m = t.match(/special summon (\d|two|three|four) .{0,40}tokens?.{0,60}defense position/i))) r.defTokens = ({ two: 2, three: 3, four: 4 })[m[1].toLowerCase()] || +m[1];
     if ((m = t.match(/\bdraw (\d|a|one|two) cards?|\bdraw ([12])\b/i))) {
       r.draw = true;
       const w = (m[1] || m[2] || '1').toLowerCase();
       r.drawN = ({ a: 1, one: 1, two: 2 })[w] || +w || 1;
     }
-    if (/you take no battle damage|cannot declare an attack|end the battle phase|negate the attack/i.test(t)) r.stall = true;
+    if (/cannot declare an attack/i.test(t)) { r.stall = true; r.noAtkDecl = true; }
+    if (/you take no battle damage|end the battle phase|negate the attack/i.test(t)) { r.stall = true; r.noBattleDmg = true; }
     if ((m = t.match(/chain link (\d) or higher/i))) r.minLink = +m[1];
     if (/multiple cards\/effects with the same name/i.test(t)) r.noDup = true;
     if (/flip effects are not activated/i.test(t)) r.noFlip = true;
-    if (/activate 1 of these effects|●/i.test(t) && (m = t.match(/gain (\d+) (?:lp|life points)/i))) r.heal = +m[1];
+    if (/activate 1 of these effects|●/i.test(t) && (m = t.match(/gain (\d+) lp/i))) r.heal = +m[1];
     r.any = !!(r.perLink || r.perOppMon || r.perOppCard || r.perEffMon || r.reflect || r.swap || r.fixed || r.oppTokens);
     burnMemo.set(c.code, r);
     return r;
+  }
+  // corrida de LP: quantos turnos você aguenta de batalha vs quanto dano de queima já tem visível
+  function lpRace(st) {
+    const me = st.players[S.me], op = st.players[opp()];
+    const oppAtkMons = op.monsters.filter((m) => m && m.faceup && m.known && m.atkPos);
+    const oppDpt = oppAtkMons.reduce((s, m) => s + (m.atk || 0), 0);
+    const turnsToDie = oppDpt > 0 ? Math.ceil(me.lp / oppDpt) : 99;
+    const myKnown = [...(me.spells || []).filter((x) => x && x.known && x.code).map((x) => card(x.code)), ...(me.hand || []).map((h) => card(h.code))];
+    let burnArm = 0;
+    for (const c of myKnown) {
+      const b = burnInfo(c);
+      if (b.perOppMon || b.perOppCard || b.perEffMon || b.fixed) burnArm += burnValue(b, st, {});
+      else if (b.perLink) burnArm += b.perLink * 3;
+    }
+    return { oppDpt, turnsToDie, burnArm, lethalSoon: burnArm >= op.lp };
   }
   // deck de queima: 6+ cartas que causam dano direto entre as que você conhece do seu deck
   function burnDeck(st) {
@@ -1115,12 +1232,15 @@
       const b = burnInfo(c);
       if (b.minLink && (b.any || b.draw)) { seenW.add(s.code); waiting.push({ code: s.code, c, b, waiting: true }); }
     }
-    if (!items.some((x) => x.b.any || x.b.draw) && !waiting.length) return null;
+    if (!items.some((x) => x.b.any || x.b.draw || x.b.stall || x.b.defTokens || x.b.noAtkDecl) && !waiting.length) return null;
     const n = S.chainLen || 0;
     const oppTurn = S.turnPlayer === opp();
     const P = burnChainPlan(items, st, n, { chainCodes: S.chainCodes || [], waiting });
+    const race = lpRace(st);
+    const freeMyZones = 5 - me.monsters.filter(Boolean).length;
+    const defTokItems = items.filter((x) => x.b.defTokens && freeMyZones >= x.b.defTokens);
     const nm = (x) => `<b>${esc(x.c.name)}</b>`;
-    const ours = items.filter((x) => x.b.any || x.b.draw || x.b.stall);
+    const ours = items.filter((x) => x.b.any || x.b.draw || x.b.stall || x.b.defTokens);
     const handled = new Set(ours.map((x) => x.code));
     const steps = [];
     const ev = S.lastEvent;
@@ -1177,10 +1297,18 @@
 
     // 4) reação a ataque / bom momento de corrente
     let pick = null, why = '';
+    const dmgStalls = P.stalls.filter((x) => !x.b.noAtkDecl || x.b.noBattleDmg);
+    const declStalls = P.stalls.filter((x) => x.b.noAtkDecl && !x.b.noBattleDmg);
     if (ak) {
       const best = P.atkBurns[0];
+      const otherAtk = op.monsters.filter((m) => m && m.known && m.faceup && m.atkPos && m !== ak.am && !S.attackedSeqs.has(`${opp()}:${m.seq}`)).reduce((s, m) => s + (m.atk || 0), 0);
       if (best && best.v > 0 && (best.v >= 1000 || best.v >= op.lp || ak.dmg >= me.lp)) { pick = best.x; why = best.x.b.reflect ? `nega o ataque e devolve ${best.v} nele.` : `o dano dessa batalha (${best.v}) vai pra ele.`; }
-      else if (P.stalls.length && (ak.dmg >= me.lp || ak.dmg >= 1000 || me.lp - ak.dmg <= 3000)) { pick = P.stalls[0]; why = `segura o ataque (${ak.dmg} de dano${ak.dmg >= me.lp ? ', seria letal' : ''}).`; }
+      else if (dmgStalls.length && (ak.dmg >= me.lp || ak.dmg >= 1000 || me.lp - ak.dmg <= 3000 || (race.lethalSoon && ak.dmg >= 800))) { pick = dmgStalls[0]; why = `segura o ataque (${ak.dmg} de dano${ak.dmg >= me.lp ? ', seria letal' : ''}).`; }
+      else if (defTokItems.length && !ak.tg && (ak.dmg >= me.lp || ak.dmg >= 1000 || me.lp - ak.dmg <= 3000)) { pick = defTokItems[0]; why = `bota ${pick.b.defTokens} fichas em defesa pra travar o ataque direto (${ak.dmg} de dano).`; }
+      else if (declStalls.length && otherAtk >= 1000 && ak.dmg < me.lp) { pick = declStalls[0]; why = `o ataque atual (${ak.dmg}) já foi declarado e passa, mas ela impede os outros monstros dele (+${otherAtk} de ATK) de atacar.`; }
+    } else if (oppTurn && S.phase === 4 && declStalls.length && (race.oppDpt >= me.lp || race.oppDpt >= 1500 || me.lp - race.oppDpt <= 3000)) {
+      pick = declStalls[0];
+      why = `ative <b>antes</b> da Battle Phase: ela só impede declarar ataque (se ele já declarar o 1º golpe, não para aquele ataque). Ele soma ${race.oppDpt} de ATK em campo.`;
     }
     const good = n >= 1 || evRemovesMine || (oppTurn && S.phase === 512) || !!ak;
     // fim do turno dele: última janela antes do seu turno; carta de dano parada só corre risco (Tufão, Tempestade, Jinzo)
@@ -1207,6 +1335,8 @@
       if (tok && seq.some((x) => x.b.perOppMon || x.b.perOppCard)) addItem(tok);
       // fichas sozinhas: ocupam 3 zonas dele, não servem de tributo pra Invocação-Tributo e dão 300 cada quando destruídas
       else if (dump && P.tokenItems.length) addItem(P.tokenItems[0]);
+      // fichas defensivas (Scapegoat) no fim do turno dele: 4 escudos pro próximo turno sem travar sua invocação
+      if (dump && defTokItems.length && !seq.includes(defTokItems[0])) addItem(defTokItems[0]);
       // só puxa dano mediano (>=500) se esse elo destravar uma carta de elo mínimo (ex.: Accumulated Fortune elo 4) ou levar Chain Strike ao elo 4+
       const hasWaitingMin = waiting.some((w) => !w.b.perLink && w.b.minLink >= 4) || P.gatedDraws.length > 0;
       const needOneMore = (hasWaitingMin && n + seq.length + 1 === 3) || (P.fin && n + seq.length + 1 === 3);
@@ -1249,7 +1379,9 @@
         const vPick = P.val(pick, seq.some((x) => x.b.oppTokens) ? P.tokens : 0);
         why = pick.b.draw && !pick.b.any ? 'compra e deixa a corrente maior.'
           : pick.b.perLink ? `entra no elo ${n + 1}: ${pick.b.perLink * (n + 1)} de dano.`
-            : `tira ${vPick}${modalNote(pick, 'dmg')}.`;
+            : pick.b.defTokens ? `fim do turno dele: bota ${pick.b.defTokens} fichas em defesa sem travar suas invocações no seu turno.`
+              : pick.b.oppTokens ? `fim do turno dele: ocupa ${pick.b.oppTokens} zonas dele (não servem de tributo e dão 300 cada quando destruídas).`
+                : `tira ${vPick}${modalNote(pick, 'dmg')}.`;
       }
     } else if (pick) seq = [pick];
 
@@ -1281,6 +1413,8 @@
         return nextLink < ml ? `só ativa a partir do elo ${ml}, guarde pro fim de uma corrente longa` : `pro fim de uma corrente longa (agora, no elo ${nextLink}, tiraria ${x.b.perLink * nextLink})`;
       }
       if (x.b.minLink && nextLink < x.b.minLink) return `só ativa no elo ${x.b.minLink}+ (sem repetir nome), junte mais cartas rápidas`;
+      if (x.b.noAtkDecl && !x.b.noBattleDmg && ak) return 'não para ataque já declarado (ative antes da Battle Phase dele)';
+      if (x.b.defTokens) return freeMyZones < x.b.defTokens ? `precisa de ${x.b.defTokens} espaços livres de monstro (você tem ${freeMyZones})` : 'pro fim do turno dele (4 escudos) ou ataque direto';
       if (x.b.reflect || x.b.swap) return 'pro ataque dele';
       if (x.b.oppTokens) {
         if (P.freeOppZones < x.b.oppTokens) return `ele só tem ${P.freeOppZones} espaço(s) livre(s) pra monstros (precisa de ${x.b.oppTokens})`;
@@ -1319,7 +1453,7 @@
     const t = c.textEn || '';
     const me = st.players[S.me], op = st.players[opp()];
     const opMons = op.monsters.filter(Boolean);
-    if (burnDeck(st)) { const b = burnInfo(c); if (b.reflect || b.swap || (b.stall && !b.any)) return [3, 'armada pro ataque dele.']; if (b.any || b.draw) return [3, 'armada pra corrente: use no turno dele, respondendo a uma jogada dele.']; }
+    if (burnDeck(st)) { const b = burnInfo(c); if (b.defTokens) return [3, 'armada pro fim do turno dele (4 escudos) ou pra segurar ataque direto.']; if (b.reflect || b.swap || (b.stall && !b.any)) return [3, 'armada pro ataque dele.']; if (b.any || b.draw) return [3, 'armada pra corrente: use no turno dele, respondendo a uma jogada dele.']; }
     if (/negate the (summon|activation)|negate the summon or activation/i.test(t)) return [5, 'nega a jogada grande dele (invocação forte ou Tempestade).'];
     if (/when (your opponent|a monster|an opponent'?s monster).{0,40}(normal|special|flip)?.{0,20}summon/i.test(t)) return [4, 'pega o próximo monstro que ele invocar.'];
     if (/declares an attack/i.test(t)) return opMons.length ? [4, 'pega o ataque dele no próximo turno.'] : [3, 'pega o primeiro ataque dele.'];
@@ -2064,11 +2198,24 @@
     const hasSingleST = (p.activates || []).concat(p.spell_sets || []).some((x) => /spell\/trap (card )?on the field; destroy|destroy 1 spell/i.test(card(x.code).textEn));
     const attacking = !!p.to_bp && (myMons.some((m) => m.atkPos && m.faceup) || !!chosen);
     const actx = { chosenCode: chosen && chosen.c.code, toSet, hasSingleST, attacking, activates: p.activates };
-    const acts = (p.activates || []).map((a) => ({ a, c: card(a.code) })).filter((x) => !pumpInfo(x.c))
-      .map((x) => {
+    const rawActs = (p.activates || []).map((a) => ({ a, c: card(a.code), desc: a.description ?? a.desc ?? 0 })).filter((x) => !pumpInfo(x.c));
+    const actCounts = new Map();
+    const actLossIdx = new Map();
+    for (const x of rawActs) {
+      const idx = (actCounts.get(x.c.code) || 0) + 1;
+      actCounts.set(x.c.code, idx);
+      x.sameIdx = idx;
+      const ef = effectFromDesc(x.c, x.desc);
+      if (ef && ef.isLoss && !actLossIdx.has(x.c.code)) actLossIdx.set(x.c.code, idx);
+    }
+    const acts = rawActs.map((x) => {
         // banish por ativação (meta estruturada); actx.banishCode continua global como antes
         const before = actx.banishCode;
         actx.banishCode = undefined;
+        actx.desc = x.desc;
+        actx.sameIdx = x.sameIdx;
+        actx.sameTotal = actCounts.get(x.c.code) || 1;
+        actx.lossIdx = actLossIdx.get(x.c.code) || 0;
         const adv = adviceForActivation(x.c, st, actx);
         const banish = actx.banishCode;
         actx.banishCode = banish ?? before;
@@ -2076,13 +2223,14 @@
         const equipTarget = actx.equipTarget; actx.equipTarget = undefined;
         const tribute = actx.tributeCode; actx.tributeCode = undefined;
         return { ...x, adv, banish, discard, equipTarget, tribute };
-      }).sort((x, y) => y.adv[1] - x.adv[1]);
+      }).filter((x) => x.adv[1] > -2).sort((x, y) => y.adv[1] - x.adv[1]);
     const pumps = (p.activates || []).map((a) => card(a.code)).filter(pumpInfo);
 
     // 1) compra / remoção forte
     for (const x of acts.filter((x) => x.adv[1] >= 2)) out.push(step('ativar', x.c.code, `<b>${esc(x.c.name)}</b>: ${x.adv[0]}`, {
       use: [use(x.c.code, 'ativar', 'hand'), ...(x.banish ? [use(x.banish, 'banir', 'hand')] : []), ...(x.discard ? [use(x.discard, 'descarte', 'hand')] : []), ...(x.tribute ? [use(x.tribute, 'tributo', 'field')] : [])].filter((u) => u.role !== 'ativar' || (me.hand || []).some((h) => h.code === u.code)),
       fromSZ: x.a.location === LOC.SZONE,
+      desc: x.desc || 0,
       ...(x.equipTarget != null ? { proj: { equipTarget: x.equipTarget } } : {}),
     }));
     // 2) virar monstro seu que está pra baixo
@@ -2232,6 +2380,7 @@
           return `Baixe <b>${esc(x.c.name)}</b> em defesa (DEF ${def}): não morre em batalha${fdBurn ? ` e causa ${fdBurn} de dano se ele atacar virado pra baixo` : ''}.`;
         }
         if (isHandResetFlip(x.c)) return `Baixe <b>${esc(x.c.name)}</b> em defesa (DEF ${def}): quando virar, renova sua mão pra 5 cartas (baixe suas magias/armadilhas antes).`;
+        if (isSearchOnFieldGY(x.c) && burnDeck(st)) return `Baixe <b>${esc(x.c.name)}</b> em defesa (DEF ${def}): quando for pro cemitério, busca uma carta de defesa/compra no deck.`;
         return null;
       };
       const setsCand = (p.monster_sets || []).map((s) => ({ c: card(s.code), h: handOf(s) }))
@@ -2239,6 +2388,10 @@
         .sort((a, b) => setRank(b) - setRank(a));
       if (chosen && isAttackBanishDraw(chosen.c)) {
         out.push(step('invocar', chosen.c.code, `<b>${esc(chosen.c.name)}</b>: invoque em <b>ataque</b> (não baixe virado pra baixo). Se ele atacar, você bane, compra 1 e encerra a Battle Phase${myMons.some((m) => m.faceup) ? ' — ou já use o 2º efeito banindo junto com outro monstro seu pra comprar 2' : ''}.`, { use: [use(chosen.c.code, 'invocar', 'hand')] }));
+      } else if (chosen && !oppBest && burnDeck(st) && isSearchOnFieldGY(chosen.c) && (chosen.atk || 0) < op.lp && (p.monster_sets || []).some((x) => x.code === chosen.c.code)) {
+        chosen.setInstead = true;
+        const pickSet = setsCand[0] && setRank(setsCand[0]) > setRank(chosen) ? setsCand[0] : chosen;
+        out.push(step('baixar', pickSet.c.code, setWhy(pickSet) || `Baixe <b>${esc(pickSet.c.name)}</b> em defesa (DEF ${(pickSet.h && pickSet.h.def) || pickSet.c.def}).`, { use: [use(pickSet.c.code, 'baixar', 'hand')], isNS: true }));
       } else if (chosen && !oppBest && (chosen.atk || 0) < 1000 && ((chosen.h && chosen.h.def) || chosen.c.def || 0) > (chosen.atk || 0) && !(reviveTarget(chosen.c) && me.grave.some((g) => card(g).nameEn === reviveTarget(chosen.c))) && (p.monster_sets || []).some((x) => x.code === chosen.c.code)) {
         chosen.setInstead = true;
         const pickSet = setsCand[0] && setRank(setsCand[0]) > setRank(chosen) ? setsCand[0] : chosen;
@@ -2382,9 +2535,10 @@
     for (const x of acts.filter((x) => x.adv[1] < 2 && x.adv[0])) {
       const kind = x.adv[1] > 0 ? 'ativar' : /^(Melhor baixar|Baixe)/.test(x.adv[0]) ? 'baixar' : 'info';
       const inHand = (me.hand || []).some((h) => h.code === x.c.code);
-      out.push(step(kind, x.c.code, `<b>${esc(x.c.name)}</b>: ${x.adv[0]}`, kind === 'info' ? {} : {
+      out.push(step(kind, x.c.code, `<b>${esc(x.c.name)}</b>: ${x.adv[0]}`, kind === 'info' ? { desc: x.desc || 0 } : {
         use: [...(inHand ? [use(x.c.code, kind === 'baixar' ? 'baixar' : 'ativar', 'hand')] : []), ...(x.discard ? [use(x.discard, 'descarte', 'hand')] : []), ...(x.tribute ? [use(x.tribute, 'tributo', 'field')] : [])],
         fromSZ: x.a.location === LOC.SZONE,
+        desc: x.desc || 0,
       }));
     }
     if (p.to_bp && (myMons.some((m) => m.atkPos && m.faceup) || extraIn.length)) {
@@ -2423,9 +2577,24 @@
     const massRm = evRemovesMine && /destroy all|destroy (?:as many|every)/i.test(ev.card.textEn || '');
     const bp = burnDeck(st) ? chainBurnAdvice(p.selects || p.chains || [], st, massRm, evRemovesMine && !massRm) : null;
     if (bp) out.push(...bp.steps);
+    const rawList = p.selects || p.chains || [];
     for (const c of sel) {
       if (bp && bp.handled.has(c.code)) continue;
-      const raw = (p.selects || p.chains || []).find((x) => x.code === c.code) || {};
+      const entries = rawList.filter((x) => x.code === c.code);
+      const parsedEntries = entries.map((x, idx) => ({ raw: x, idx, desc: x.description ?? x.desc ?? 0, ef: effectFromDesc(c, x.description ?? x.desc ?? 0) }));
+      const goodEntries = parsedEntries.filter((e) => !e.ef?.isLoss);
+      if (parsedEntries.length && !goodEntries.length) continue;
+      const picked = goodEntries[0] || parsedEntries[0] || { raw: {}, idx: 0, desc: 0, ef: null };
+      const raw = picked.raw;
+      const lossEntry = parsedEntries.find((e) => e.ef?.isLoss);
+      const optHint = (targetIdx) => {
+        const entry = (targetIdx != null ? parsedEntries.find((e) => e.ef && e.ef.idx === targetIdx) : null) || picked;
+        if (parsedEntries.length <= 1) return entry.ef && entry.ef.pt ? ` («${esc(entry.ef.pt)}»)` : '';
+        const pos = entry.idx + 1;
+        const txt = entry.ef?.pt ? ` («${esc(entry.ef.pt)}»)` : '';
+        const bad = lossEntry ? ` Não clique na ${lossEntry.idx + 1}ª opção${lossEntry.ef?.pt ? ` («${esc(lossEntry.ef.pt)}»)` : ''}.` : '';
+        return ` — escolha a ${pos}ª opção${txt}.${bad}`;
+      };
       const onMyBack = raw.location === LOC.SZONE;
       const negates = /negate the (summon|activation)|negate the summon or activation/i.test(c.textEn);
       if (negates && ev && ev.player === opp()) {
@@ -2461,7 +2630,8 @@
       if (/negate (the |that |the next |an? )?attack|end the battle phase/i.test(c.textEn) && !/destroy/i.test(c.textEn)) {
         if (!(ev && ev.kind === 'attack' && ev.player === opp())) { out.push(step('info', c.code, `<b>${esc(c.name)}</b>: guarde pro ataque dele.`)); continue; }
         if (isAttackBanishDraw(c)) {
-          out.push(step('ativar', c.code, `<b>${esc(c.name)}</b>: ative agora — bane ele, compra 1 carta e encerra a Battle Phase inteira.`));
+          const atkEntry = parsedEntries.find((e) => e.ef && /targeted for an attack|end the battle phase/i.test(e.ef.en)) || picked;
+          out.push(step('ativar', c.code, `<b>${esc(c.name)}</b>: ative agora${optHint(atkEntry.ef?.idx)} — bane ele, compra 1 carta e encerra a Battle Phase inteira.`, { desc: atkEntry.desc || 0 }));
           continue;
         }
         const opS = st.players[opp()], meS = st.players[S.me];
@@ -2593,8 +2763,74 @@
     }
     return kept.filter(Boolean);
   }
+  // filtro final de "não piorar": derruba ou rebaixa qualquer sugestão que viole invariantes de segurança ou o prompt do motor
+  function safetyFilter(steps, st, p) {
+    if (!steps || !steps.length || !st || !trusted() || !p) return steps;
+    const me = st.players[S.me], op = st.players[opp()];
+    const hasLethal = steps.some((x) => x.kind === 'letal');
+    const ev = S.lastEvent;
+    const evRemovesMine = ev && ev.kind === 'activate' && ev.player === opp() && /destroy all spell|destroy all cards|spell\/trap .{0,30}destroy|destroy .{0,20}spell\/trap|target .{0,40}(card|spell).{0,40}destroy/i.test(ev.card?.textEn || '');
+    const ak = p.type === MSG.SEL_CHAIN ? attackCtx(st) : null;
+    const oppAtkNow = op.monsters.filter((m) => m && m.known && m.faceup && m.atkPos).reduce((s, m) => s + (m.atk || 0), 0);
+    const myMonCount = me.monsters.filter(Boolean).length;
+    const hasCode = (arr, code) => Array.isArray(arr) && arr.some((x) => x && x.code === code);
+    const out = [];
+    for (const s of steps) {
+      if (!s) continue;
+      // 1) ação sugerida precisa existir no prompt que o motor liberou
+      if (s.code && p.type === MSG.SEL_IDLE) {
+        const c = card(s.code);
+        if (s.kind === 'invocar' && Array.isArray(p.summons) && !hasCode(p.summons, s.code)) continue;
+        if (s.kind === 'especial' && Array.isArray(p.special_summons) && !hasCode(p.special_summons, s.code)) continue;
+        if ((s.kind === 'virar' || s.kind === 'defesa') && Array.isArray(p.pos_changes) && !hasCode(p.pos_changes, s.code)) continue;
+        if (s.kind === 'baixar' && isMonster(c) && Array.isArray(p.monster_sets) && !hasCode(p.monster_sets, s.code)) continue;
+        if (s.kind === 'baixar' && !isMonster(c) && Array.isArray(p.spell_sets) && !hasCode(p.spell_sets, s.code)) continue;
+        if (s.kind === 'ativar' && Array.isArray(p.activates) && !hasCode(p.activates, s.code) && !hasCode(p.special_summons, s.code)) continue;
+      }
+      if (s.code && s.kind === 'ativar' && p.type === MSG.SEL_CHAIN) {
+        const list = p.selects || p.chains;
+        if (Array.isArray(list) && !hasCode(list, s.code)) continue;
+      }
+      // 2) nunca sugerir ativação mapeada para um efeito prejudicial (isLoss)
+      if (s.kind === 'ativar' && s.code && s.desc) {
+        const ef = effectFromDesc(card(s.code), s.desc);
+        if (ef && ef.isLoss) continue;
+      }
+      // 3) não esvaziar o próprio campo de monstros na Main quando o ATK dele já passa do seu LP (sem letal e sem limpar a ameaça)
+      if (!hasLethal && p.type === MSG.SEL_IDLE && s.kind === 'ativar' && s.code && myMonCount > 0 && oppAtkNow >= me.lp) {
+        const c = card(s.code);
+        const losesMine = isBanishTwoDraw(c) ? 2 : (s.use || []).filter((u) => u.zone === 'field' && (u.role === 'tributo' || u.role === 'banir')).length;
+        const clearsOpp = /destroy all (?:face-up )?monsters|banish all/i.test(normText(c.textEn || '')) || !!removalInfo(c);
+        const addsMine = steps.some((x) => x.kind === 'invocar' || x.kind === 'especial' || (x.kind === 'baixar' && x.code && isMonster(card(x.code))));
+        if (losesMine > 0 && myMonCount - losesMine <= 0 && !clearsOpp && !addsMine) {
+          out.push(step('info', s.code, `<b>${esc(c.name)}</b>: não vale ativar agora — deixaria seu campo vazio enquanto os ataques dele (${oppAtkNow}) passam do seu LP (${me.lp}).`));
+          continue;
+        }
+      }
+      // 4) reação a ataque: não desperdiçar resposta em ataque irrelevante nem usar "cannot declare an attack" no ataque já declarado
+      if (!hasLethal && !evRemovesMine && p.type === MSG.SEL_CHAIN && ak && s.kind === 'ativar' && s.code) {
+        const c = card(s.code), b = burnInfo(c);
+        if (b.noAtkDecl && !b.noBattleDmg) {
+          const otherAtk = op.monsters.filter((m) => m && m.known && m.faceup && m.atkPos && m !== ak.am && !S.attackedSeqs.has(`${opp()}:${m.seq}`)).reduce((acc, m) => acc + (m.atk || 0), 0);
+          if (otherAtk < 1000) {
+            out.push(step('info', s.code, `<b>${esc(c.name)}</b>: não para o ataque que já foi declarado (${ak.dmg} de dano). Ative antes da Battle Phase dele.`));
+            continue;
+          }
+        }
+        const isAtkResp = !!(b.reflect || b.swap || (b.stall && !b.any));
+        const killsOpp = (b.reflect && ak.atk >= op.lp) || (b.swap && ak.dmg >= op.lp);
+        const savesBigMon = ak.loses && ak.tg && monValue(ak.tg) >= 1500;
+        if (isAtkResp && !killsOpp && !savesBigMon && ak.dmg < 1000 && ak.dmg < me.lp && me.lp - ak.dmg > 3000) {
+          out.push(step('info', s.code, `<b>${esc(c.name)}</b>: ataque pequeno (${ak.dmg} de dano); guarde pra um golpe maior.`));
+          continue;
+        }
+      }
+      out.push(s);
+    }
+    return out;
+  }
   function suggestions(st) {
-    const base = coherence(suggestionsCore(st), st);
+    const base = safetyFilter(coherence(suggestionsCore(st), st), st, S.prompt);
     return S.over != null ? base : [...oppActSteps(), ...base];
   }
   function suggestionsCore(st) {
@@ -2624,18 +2860,33 @@
     if (p.type === MSG.SEL_OPTION) {
       const c = S.myAct ? card(S.myAct) : null;
       const b = c ? burnInfo(c) : {};
+      const optDefs = Array.isArray(p.options) ? p.options.map((d, i) => ({ i: i + 1, d, ef: c ? effectFromDesc(c, d) : null })) : [];
+      const optPick = (re) => optDefs.find((o) => o.ef && (re.test(o.ef.en) || re.test(normText(o.ef.en))));
+      const optFmt = (o, fallback) => (o && o.ef ? `a <b>${o.i}ª opção</b> («${esc(o.ef.pt)}»)` : fallback);
       if (c && b.fixed && b.heal) {
         const me = st.players[S.me], op = st.players[opp()];
         const ak = attackCtx(st);
-        if (op.lp <= b.fixed) return [step('letal', c.code, `<b>${esc(c.name)}</b>: escolha causar <b>${b.fixed} de dano</b> — fecha o jogo (ele tem ${op.lp} LP).`)];
-        if ((ak && ak.dmg >= me.lp && me.lp + b.heal > ak.dmg) || me.lp <= 2000) return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha <b>ganhar ${b.heal} de LP</b> — você está com ${me.lp} LP e precisa sobreviver.`)];
-        return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha causar <b>${b.fixed} de dano</b> nele (seu LP está seguro em ${me.lp}).`)];
+        const dmgOpt = optPick(/inflict \d+ damage/i);
+        const healOpt = optPick(/gain \d+ lp/i);
+        if (op.lp <= b.fixed) return [step('letal', c.code, `<b>${esc(c.name)}</b>: escolha ${optFmt(dmgOpt, `causar <b>${b.fixed} de dano</b>`)} — fecha o jogo (ele tem ${op.lp} LP).`)];
+        if ((ak && ak.dmg >= me.lp && me.lp + b.heal > ak.dmg) || me.lp <= 2000) return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha ${optFmt(healOpt, `<b>ganhar ${b.heal} de LP</b>`)} — você está com ${me.lp} LP e precisa sobreviver.`)];
+        return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha ${optFmt(dmgOpt, `causar <b>${b.fixed} de dano</b>`)} nele (seu LP está seguro em ${me.lp}).`)];
       }
       if (c && isBanishTwoDraw(c)) {
-        const loss = lossBullet(c);
-        const avoid = loss ? ` <b>Não</b> escolha «${esc(loss)}».` : '';
-        if (S.lastEvent && S.lastEvent.kind === 'attack') return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha «${esc(bulletPt(c, /targeted for an attack/i) || 'banir, comprar 1 e encerrar a Battle Phase')}».${avoid}`)];
-        return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha «${esc(bulletPt(c, /banish both.{0,40}draw 2/i) || 'banir os dois e comprar 2')}».${avoid}`)];
+        const lossOpt = optDefs.find((o) => o.ef && o.ef.isLoss);
+        const loss = (lossOpt && lossOpt.ef.pt) || lossBullet(c);
+        const avoid = loss ? ` <b>Não</b> escolha ${lossOpt ? `a ${lossOpt.i}ª opção (` : ''}«${esc(loss)}»${lossOpt ? ')' : ''}.` : '';
+        if (S.lastEvent && S.lastEvent.kind === 'attack') {
+          const atkOpt = optPick(/targeted for an attack/i);
+          return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha ${optFmt(atkOpt, `«${esc(bulletPt(c, /targeted for an attack/i) || 'banir, comprar 1 e encerrar a Battle Phase')}»`)}.${avoid}`)];
+        }
+        const drawOpt = optPick(/banish both.{0,40}draw 2/i);
+        return [step('ativar', c.code, `<b>${esc(c.name)}</b>: escolha ${optFmt(drawOpt, `«${esc(bulletPt(c, /banish both.{0,40}draw 2/i) || 'banir os dois e comprar 2')}»`)}.${avoid}`)];
+      }
+      if (c && optDefs.some((o) => o.ef)) {
+        const good = optDefs.find((o) => o.ef && !o.ef.isLoss);
+        const bad = optDefs.find((o) => o.ef && o.ef.isLoss);
+        if (good) return [step('info', c.code, `<b>${esc(c.name)}</b>: prefira ${optFmt(good, '')}.${bad ? ` <b>Não</b> escolha a ${bad.i}ª opção («${esc(bad.ef.pt)}»): só perde carta.` : ''}`)];
       }
       return [step('info', c ? c.code : 0, c ? `Escolha o efeito de <b>${esc(c.name)}</b> na tela do jogo.` : 'Escolha na tela do jogo.')];
     }
@@ -2647,30 +2898,49 @@
   // ---------- telas de escolha ----------
   const fieldMon = (st, x) => x && x.location === LOC.MZONE ? (st.players[x.controller] || {}).monsters?.[x.sequence] : null;
   function tributeAdvice(st, p) {
-    const cand = (p.selects || []).map((x) => ({ x, m: fieldMon(st, x) || { code: x.code, atk: card(x.code).atk, faceup: true } }));
+    const cand = (p.selects || p.cards || []).map((x) => ({ x, m: fieldMon(st, x) || { code: x.code, atk: card(x.code).atk, faceup: true } }));
     if (!cand.length) return [step('info', 0, 'Escolha o tributo na tela do jogo.')];
     const need = Math.max(1, p.min || 1);
-    const ranked = cand.slice().sort((a, b) => monValue(a.m) - monValue(b.m));
+    const tribVal = (m) => monValue(m) - (isSearchOnFieldGY(card(m.code)) ? 1200 : 0) + (threatInfo(m.code).noBattle ? 2000 : 0);
+    const ranked = cand.slice().sort((a, b) => tribVal(a.m) - tribVal(b.m));
     const pick = ranked.slice(0, need);
     return pick.map((c) => {
       const cc = card(c.x.code);
-      const why = graveEffect(cc) ? 'tem efeito no cemitério, então ir pra lá é bom' : `é o que faz menos falta (${c.m.atk ?? cc.atk} ATK)`;
+      const why = isSearchOnFieldGY(cc) ? 'quando vai pro cemitério, busca outro monstro no deck' : graveEffect(cc) ? 'tem efeito no cemitério, então ir pra lá é bom' : `é o que faz menos falta (${c.m.atk ?? cc.atk} ATK)`;
       return step('material', cc.code, `Tribute <b>${esc(cc.name)}</b>: ${why}.`);
     }).concat(ranked.length > need ? [step('info', 0, `Não tribute ${ranked.slice(-1).map((c) => `<b>${esc(card(c.x.code).name)}</b>`).join('')}, é o mais valioso.`)] : []);
   }
 
   function selectAdvice(st, p) {
-    const cand = [...(p.selects_must || []), ...(p.selects || []), ...(p.select_cards || [])];
+    const cand = [...(p.selects_must || []), ...(p.selects || p.cards || []), ...(p.select_cards || [])];
     if (cand.length < 2) return null;
-    const me = st.players[S.me];
-    // 1) escolher do deck (Shura, Redemoinho Negro…): Regulador que fecha Sincro > maior ATK
+    const me = st.players[S.me], op = st.players[opp()];
+    // 1) escolher do deck (Shura, Redemoinho Negro, Sangan…): no deck de queima escolhe por papel; nos demais, Regulador/ATK
     if (cand.every((x) => x.controller === S.me && x.location === LOC.DECK)) {
+      const toGY = S.myAct && /from your (main )?deck to the (gy|graveyard)/i.test(card(S.myAct).textEn || '');
+      if (burnDeck(st) && !toGY) {
+        const race = lpRace(st);
+        const hasFader = (me.hand || []).some((h) => isHandTrapOnly(card(h.code)));
+        const myMonsN = me.monsters.filter(Boolean).length;
+        const myHandN = (me.hand || []).length;
+        const oppHandN = op.handSize || 0;
+        const scored = [...new Map(cand.map((x) => [x.code, card(x.code)])).values()].map((c) => {
+          let sc = 0, why = 'ajuda a segurar o jogo';
+          if (isHandTrapOnly(c)) { sc = (!hasFader && (me.lp <= 3500 || race.turnsToDie <= 2)) ? 5000 : (!hasFader ? 3200 : 1200); why = 'fica na mão pra segurar ataque direto e encerrar a Battle Phase inteira'; }
+          else if (isHandResetFlip(c)) { sc = myHandN <= 2 && oppHandN >= 3 ? 4200 : 1500; why = 'renova sua mão pra 5 cartas quando virar (baixe as armadilhas antes)'; }
+          else if (threatInfo(c.code).noBattle) { sc = !myMonsN ? 3800 : 2400; why = 'barreira que não morre em batalha (e dá 1000 de dano se atacado virado pra baixo)'; }
+          else if (isAttackBanishDraw(c)) { sc = 3000; why = 'entra em ataque pra comprar 1 e encerrar a Battle Phase (ou comprar 2 com outro monstro)'; }
+          else sc = cardPower(c, st);
+          return { c, sc, why };
+        }).sort((a, b) => b.sc - a.sc);
+        const b = scored[0];
+        return [step('material', b.c.code, `Pegue <b>${esc(b.c.name)}</b>: ${b.why}.`)];
+      }
       const myLv = me.monsters.filter((m) => m && m.faceup).map((m) => m.level || card(m.code).level);
       const extraLv = new Set((me.extra || []).map((e) => Number((S.byCode.get(e) || {}).level) & 0xff));
       const scored = [...new Map(cand.map((x) => [x.code, card(x.code)])).values()].map((c) => {
         const tuner = isTuner(c.code);
         const sync = tuner && myLv.some((l) => extraLv.has(l + c.level));
-        const toGY = S.myAct && /from your (main )?deck to the (gy|graveyard)/i.test(card(S.myAct).textEn || '');
         const rv = reviveTarget(c);
         const rvReady = rv && me.grave.some((g) => card(g).nameEn === rv);
         const plague = /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(c.textEn || '');
@@ -2693,12 +2963,33 @@
       const toTop = S.myAct && /top of (your |the )?deck/i.test(card(S.myAct).textEn || '');
       if (d) return [step('material', d.set[0].c.code, `${toTop ? 'Devolva pro topo do deck' : 'Descarte'} <b>${d.set.map((x) => esc(x.c.name)).join(' + ')}</b>: ${d.set.some((x) => reviveNames0(st).has(x.c.nameEn)) && !toTop ? 'no cemitério ele pode ser trazido de volta' : 'é o que menos faz falta agora'}${d.set.some((x) => graveEffect(x.c) && !missesAsCost(x.c)) && !toTop ? ' (e tem efeito no cemitério)' : ''}.${!toTop && (st.players[S.me].hand || []).some((h) => missesAsCost(card(h.code))) ? ' Não descarte quem tem efeito "quando for pro cemitério": como custo ele perde o momento.' : ''}`)];
     }
-    // 2) alvo de efeito meu que destrói/devolve/bane: sempre carta dele, nunca minha
+    // 2) alvo de efeito meu que destrói/devolve/bane: escolhe a melhor carta dele (nunca minha)
     const act = S.myAct ? card(S.myAct) : null;
     const theirs = cand.filter((x) => x.controller !== S.me);
     const mine = cand.filter((x) => x.controller === S.me);
-    if (act && theirs.length && mine.length && /destroy|banish|return .* to the hand|negate/i.test(act.textEn)) {
-      return [step('material', 0, `Escolha a carta <b>dele</b> com <b>${esc(act.name)}</b>, não a sua.${theirs.length > 1 ? ' Prefira a baixada há mais tempo (armadilha pronta).' : ''}`)];
+    if (act && theirs.length && /destroy|banish|return .* to the hand|negate/i.test(act.textEn)) {
+      const darkBurn = +(((normText(act.textEn || '').match(/inflict (\d+) damage to your opponent if it is a dark monster/i)) || [])[1] || 0);
+      const pubTheirs = theirs.map((x) => {
+        const z = x.location === LOC.MZONE ? op.monsters[x.sequence] : x.location === LOC.SZONE ? op.spells[x.sequence] : null;
+        if (!z || !z.known || !z.faceup) return { x, sc: 100, label: 'carta baixada dele', dark: false };
+        const cc = card(z.code);
+        const lk = Object.keys(lockKind(z.code)).length;
+        const th = threatInfo(z.code);
+        const isDark = darkBurn > 0 && isMonster(cc) && attrName(z.code) === 'DARK';
+        const lethalDark = isDark && darkBurn >= op.lp;
+        const sc = (lethalDark ? 20000 : 0) + (lk ? 8000 : 0) + (th.noBattle || th.reflect ? 5000 : 0) + (isDark ? (burnDeck(st) ? 3500 : 1200) : 0) + (z.atk || 0);
+        return { x, sc, code: z.code, label: `<b>${esc(cc.name)}</b>`, lk, th, isDark, lethalDark };
+      }).sort((a, b) => b.sc - a.sc);
+      const best = pubTheirs[0];
+      if (best && best.code) {
+        const why = best.lethalDark ? `é DARK: dá ${darkBurn} de dano e <b>fecha o jogo</b> (ele tem ${op.lp} LP)`
+          : best.lk ? 'é a trava dele em campo'
+            : best.isDark ? `tira a ameaça e ainda dá ${darkBurn} de dano (é DARK)`
+              : best.th && (best.th.noBattle || best.th.reflect) ? 'não dá pra tirar em batalha'
+                : 'é a carta mais forte dele em campo';
+        return [step(best.lethalDark ? 'letal' : 'material', best.code, `Escolha ${best.label} com <b>${esc(act.name)}</b>: ${why}.${mine.length ? ' (Nunca escolha carta sua.)' : ''}`)];
+      }
+      if (mine.length) return [step('material', 0, `Escolha a carta <b>dele</b> com <b>${esc(act.name)}</b>, não a sua.${theirs.length > 1 ? ' Prefira a baixada há mais tempo (armadilha pronta).' : ''}`)];
     }
     // 3) alvo do meu ataque
     if (S.attacker && cand.every((x) => x.controller !== S.me && x.location === LOC.MZONE)) {

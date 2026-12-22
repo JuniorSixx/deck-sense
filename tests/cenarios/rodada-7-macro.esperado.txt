@@ -1,0 +1,62 @@
+
+### 1) Ojama Trio sozinho no fim do turno dele
+ativar | Ojama Trio: fim do turno dele: ocupa 3 zonas dele (não servem de tributo e dão 300 cada quando destruídas).
+
+### 2) Secret Barrel calcula mão + campo (1000) e usa no fim do turno dele
+ativar | Secret Barrel: tira 1000.
+
+### 3a) Threatening Roar em ataque já declarado (sem outro atacante): não para este golpe
+info | Guarde: Threatening Roar não para ataque já declarado (ative antes da Battle Phase dele).
+
+### 3b) Threatening Roar na Main 1 dele com 2400 ATK: ativar antes da Battle Phase
+ativar | Threatening Roar: ative antes da Battle Phase: ela só impede declarar ataque (se ele já declarar o 1º golpe, não para aquele ataque). Ele soma 2400 de ATK em campo.
+
+### 3c) Waboku contra ataque de 1200 que derrubaria LP pra 2800
+ativar | Waboku: segura o ataque (1200 de dano).
+
+### 4a) Cyber Valley com 2 descrições: aponta 1ª opção exata e descarta efeito prejudicial
+ativar | Cyber Valley: Na lista de efeitos, escolha a 1ª opção («You can target 1 face-up monster you control and this card; banish both from the field, and if you do, draw 2 cards.») e marque Battle Fader como o outro monstro: compra 2 cartas. Não escolha a 2ª opção («You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»): ele só bane carta sua.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+
+### 4b) Cyber Valley + Battle Fader com 1200 LP vs 4700 ATK: proibido deixar campo vazio
+info | Cyber Valley: Não use agora: sem Cyber Valley e Battle Fader em campo, os ataques dele (4700) passam do seu LP (1200). Deixe os dois segurando. Não escolha a 2ª opção («You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»): ele só bane carta sua.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Nenhum monstro seu passa Red Dragon Archfiend (ATK 3000). Não ataque ele.
+aviso | Nenhum monstro seu passa Blackwing - Shura the Blue Flame (ATK 1700). Não ataque ele.
+
+### 4c) SEL_OPTION Poison of the Old Man com desc do ocgcore -> 2ª opção
+ativar | Poison of the Old Man: escolha a 2ª opção («Inflict 800 damage to your opponent.») nele (seu LP está seguro em 6500).
+
+### 4d) SEL_OPTION Cyber Valley com desc do ocgcore -> 1ª opção e alerta sobre 2ª
+ativar | Cyber Valley: escolha a 1ª opção («You can target 1 face-up monster you control and this card; banish both from the field, and if you do, draw 2 cards.»). Não escolha a 2ª opção («You can target 1 card in your GY; banish this card and that target, then place 1 card from your hand on the top of yo…»).
+
+### 5) Dimension Wall contra ataque de 200: segurar
+info | Guarde: Dimension Wall pro ataque dele.
+
+### 6a) Scapegoat na Main própria: baixar e guardar
+baixar | Scapegoat: Baixe e guarde pro turno dele: use no fim do turno dele (4 escudos sem travar suas invocações) ou pra segurar um ataque direto.
+
+### 6b) Scapegoat no fim do turno dele com 4 zonas livres: ativar
+ativar | Scapegoat: fim do turno dele: bota 4 fichas em defesa sem travar suas invocações no seu turno.
+
+### 6c) Scapegoat contra ataque direto: ativar pra botar 4 escudos
+ativar | Scapegoat: bota 4 fichas em defesa pra travar o ataque direto (1800 de dano).
+
+### 7a) Sangan no Chain Burn: baixar em defesa
+baixar | Baixe Sangan em defesa (DEF 600): quando for pro cemitério, busca uma carta de defesa/compra no deck.
+
+### 7b) Sangan buscando do deck com LP crítico (1500 vs 3000): busca Battle Fader
+material | Pegue Battle Fader: fica na mão pra segurar ataque direto e encerrar a Battle Phase inteira.
+
+### 7c) Sangan buscando do deck com mão vazia e LP seguro: busca Morphing Jar
+material | Pegue Morphing Jar: renova sua mão pra 5 cartas quando virar (baixe as armadilhas antes).
+
+### 8a) Tributo pro Caius: prefere Sangan e preserva Marshmallon
+material | Tribute Sangan: quando vai pro cemitério, busca outro monstro no deck.
+info | Não tribute Marshmallon, é o mais valioso.
+
+### 8b) Alvo do Caius com 1000 LP no oponente: Jinzo ou DARK letal
+letal | Escolha Jinzo com Caius the Shadow Monarch: é DARK: dá 1000 de dano e fecha o jogo (ele tem 1000 LP).
+
+### 9) Snapshot sanitizado (privacidade)
+opp.hand ausente: true | opp.deck ausente: true | opp.handSize: 2 | opp.spell virada code: 0 known: false
