@@ -437,7 +437,7 @@
   // efeito que se usa da mão (Kalut, Gorz, Honest, Kuriboh…): vale guardar
   const handEffect = (c) => isMonster(c) && textHas(c, /(send|discard) this card from your hand|you can discard this card[;:]|special summon this card from your hand.*(damage|take|battle)|when you take (battle )?damage.*special summon this card|during the damage step.*this card from your hand/i);
   // efeito no cemitério (Vayu, Plaguespreader…): prefere cemitério a banir
-  const graveEffect = (c) => textHas(c, /(if|while) this card is in (the|your) graveyard|this card in your graveyard/i);
+  const graveEffect = (c) => textHas(c, /(if|while) this card is in (the|your) (graveyard|gy)|this card in your (graveyard|gy)|banish this card from your (graveyard|gy)/i);
 
   // "If you control a "Blackwing" monster other than "X", you can Special Summon this card (from your hand)"
   function freeSummonAfter(c) {
@@ -557,7 +557,7 @@
       }
       if (isSpell(c) && /send 1 .{0,40}monster from your deck to the (gy|graveyard)/i.test(t)) {
         const deckC = (me.deck || []).map(card).filter(isMonster);
-        const good = deckC.find((x) => graveEffect(x) || /place 1 card from your hand on (the )?top of your deck/i.test(x.textEn || '') || reviveNames0(st).has(x.nameEn));
+        const good = deckC.find((x) => graveEffect(x) || /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(x.textEn || '') || reviveNames0(st).has(x.nameEn));
         return good ? [`Mande <b>${esc(good.name)}</b> do deck pro cemitério: lá ele tem uso.`, 2.1] : ['Nada no deck que ganhe estando no cemitério agora.', 0];
       }
     }
@@ -602,7 +602,7 @@
     if (textHas(c, /special summon .*(from (either|your|a) graveyard|in (either|your) graveyard)/i)) return gy.length ? [`Melhor alvo no cemitério: <b>${esc(gy[0].name)}</b> (${gy[0].atk}).`, gy[0].atk >= 1800 ? 2 : 1] : ['Cemitério sem monstro bom.', -1];
     if (textHas(c, /face-down defen[cs]e position/i) && isSpell(c)) return ['Melhor em resposta: no turno dele ou quando ele atacar.', 0];
     if (isSpell(c) && c.type & TYPE.EQUIP) return ['Equipe no monstro que vai atacar.', 1];
-    if (/place 1 card from your hand on (the )?top of your deck/i.test(c.textEn || '') && /special summon this card/i.test(c.textEn || '')) {
+    if (/place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(c.textEn || '') && /special summon this card/i.test(c.textEn || '')) {
       const d = cheapDiscard(st, 0, 1, 0);
       const myLvs = me.monsters.filter((m) => m && m.faceup).map((m) => m.level || card(m.code).level || 0);
       const zs = [...new Set(me.extra || [])].map((e) => ({ c: card(e), lv: Number((S.byCode.get(e) || {}).level) & 0xff })).filter((e) => (Number(e.c.type) & TYPE.SYNCHRO) && isTuner(c.code) && myLvs.some((l) => l + (c.level || 0) === e.lv)).sort((a, b) => (b.c.atk || 0) - (a.c.atk || 0));
@@ -1092,7 +1092,7 @@
       const ATTRV = { EARTH: 1, WATER: 2, FIRE: 4, WIND: 8, LIGHT: 16, DARK: 32 };
       const extra = [...new Set(me.extra || [])].map((e) => ({ e, c: card(e), lv: Number((S.byCode.get(e) || {}).level) & 0xff }))
         .filter((x) => Number(x.c.type) & TYPE.SYNCHRO);
-      const selfRevive = (y) => /place 1 card from your hand on (the )?top of your deck/i.test(y.textEn || '') || /you can special summon this card from your (gy|graveyard)/i.test(y.textEn || '');
+      const selfRevive = (y) => /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(y.textEn || '') || /you can special summon this card from your (gy|graveyard)/i.test(y.textEn || '');
       const handLeft = hand.length - 1;
       const pair = (x, y) => (isTuner(y.code) || isTuner(x.c.code)) && !(isTuner(y.code) && isTuner(x.c.code));
       const graveYs = [...new Map(me.grave.map((g) => [g, card(g)])).values()].filter((y) => isMonster(y) && selfRevive(y));
@@ -1424,6 +1424,13 @@
     if (p.type === MSG.SEL_CHAIN) return adviceChain(st, p) || [step('info', 0, 'Nada pra responder agora.')];
     if (p.type === MSG.SEL_EFFECTYN || p.type === MSG.SEL_YESNO) {
       const c = p.code ? card(p.code) : null;
+      if (c && /send 1 .{0,40}monster from your deck to the (gy|graveyard)/i.test(c.textEn || '')) {
+        const me = st.players[S.me];
+        const dk = (me.deck || []).map(card).filter(isMonster);
+        const good = dk.find((x) => /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(x.textEn || '')) || dk.find((x) => reviveNames0(st).has(x.nameEn)) || dk.find((x) => graveEffect(x));
+        if (good) return [step('ativar', c.code, `<b>Sim</b>: ative ${esc(c.name)} e mande <b>${esc(good.name)}</b> do deck pro cemitério, lá ele tem uso.`)];
+      }
+      if (c && /add .{0,80}from your deck to your hand|draw/i.test(c.textEn || '')) return [step('ativar', c.code, `<b>Sim</b>: ${esc(c.name)} te dá carta a mais.`)];
       return [step('info', c ? c.code : 0, c ? `Efeito de <b>${esc(c.name)}</b>: em geral vale ativar, é efeito seu.` : 'Decisão sim/não: leia a carta na aba Cartas.')];
     }
     if (S.synchro && [MSG.SEL_CARD, MSG.SEL_SUM, MSG.SEL_UNSELECT, MSG.SEL_TRIBUTE].includes(p.type)) return materialAdvice(st, p);
@@ -1459,15 +1466,16 @@
       const scored = [...new Map(cand.map((x) => [x.code, card(x.code)])).values()].map((c) => {
         const tuner = isTuner(c.code);
         const sync = tuner && myLv.some((l) => extraLv.has(l + c.level));
-        const toGY = S.myAct && /from your deck to the (gy|graveyard)/i.test(card(S.myAct).textEn || '');
+        const toGY = S.myAct && /from your (main )?deck to the (gy|graveyard)/i.test(card(S.myAct).textEn || '');
         const rv = reviveTarget(c);
         const rvReady = rv && me.grave.some((g) => card(g).nameEn === rv);
-        const plague = /place 1 card from your hand on (the )?top of your deck/i.test(c.textEn || '');
-        const gyBonus = toGY ? (rvReady ? 6000 : rv ? 1500 : plague ? 2500 : graveEffect(c) ? 1800 : 0) : 0;
+        const plague = /place (?:1|one) card from your hand on (?:the )?top of (?:your |the )?deck/i.test(c.textEn || '');
+        const fromGY = /special summon this card (?:\(from your hand or (?:gy|graveyard)\)|from your hand or (?:gy|graveyard)|from your (?:gy|graveyard))/i.test(c.textEn || '');
+        const gyBonus = toGY ? (rvReady ? 6000 : rv ? 1500 : plague ? 2500 : fromGY ? 2200 : graveEffect(c) ? 1800 : 0) + (isMonster(c) ? 0 : -500) : 0;
         return { c, sync, tuner, rvReady, toGY, sc: gyBonus + (sync ? 3000 : tuner ? 500 : 0) + (handEffect(c) ? -400 : 0) + (toGY ? 0 : cardPower(c, st)) };
       }).sort((a, b) => b.sc - a.sc);
       const b = scored[0];
-      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place 1 card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
+      const why = b.rvReady ? `ele vai pro cemitério e traz de volta o ${esc(card(me.grave.find((g) => card(g).nameEn === reviveTarget(b.c))).name)} que já está lá` : b.toGY && /place 1 card from your hand/i.test(b.c.textEn) ? 'Regulador que volta do cemitério devolvendo uma carta ruim da mão pro topo do deck' : b.toGY && /special summon this card .{0,30}(gy|graveyard)/i.test(b.c.textEn || '') ? 'no cemitério ele pode voltar pro campo pelo próprio efeito' : b.toGY && reviveTarget(b.c) ? `no cemitério ele traz o ${esc(reviveTarget(b.c))} de volta quando sair do campo` : b.toGY ? 'é o que rende mais no cemitério' : b.sync ? `é Regulador: com ele em campo dá pra fazer Sincro (nível ${b.c.level} + o seu monstro)` : b.tuner ? 'é Regulador, abre Sincro nos próximos turnos' : isMonster(b.c) ? `o monstro mais forte pra agora (${b.c.atk} ATK)` : 'é a carta que mais muda o jogo agora';
       const out = [step('material', b.c.code, `Pegue <b>${esc(b.c.name)}</b>: ${why}.`)];
       const kept = scored.find((x) => handEffect(x.c));
       if (kept && kept !== b) out.push(step('info', kept.c.code, `<b>${esc(kept.c.name)}</b> rende mais na mão (efeito da mão); deixe no deck pra comprar depois.`));
@@ -1478,7 +1486,7 @@
       const need = p.type === MSG.SEL_SUM ? p.amount : 0;
       const nsKeep = (st.players[S.me].hand || []).filter((h) => dumpAttr(card(h.code))).map((h) => h.code);
       const d = cheapDiscard(st, need, need ? 0 : Math.max(1, p.min || 1), nsKeep, cand.map((x) => x.sequence)) || cheapDiscard(st, need, need ? 0 : Math.max(1, p.min || 1), 0, cand.map((x) => x.sequence));
-      const toTop = S.myAct && /top of your deck/i.test(card(S.myAct).textEn || '');
+      const toTop = S.myAct && /top of (your |the )?deck/i.test(card(S.myAct).textEn || '');
       if (d) return [step('material', d.set[0].c.code, `${toTop ? 'Devolva pro topo do deck' : 'Descarte'} <b>${d.set.map((x) => esc(x.c.name)).join(' + ')}</b>: ${d.set.some((x) => reviveNames0(st).has(x.c.nameEn)) && !toTop ? 'no cemitério ele pode ser trazido de volta' : 'é o que menos faz falta agora'}${d.set.some((x) => graveEffect(x.c) && !missesAsCost(x.c)) && !toTop ? ' (e tem efeito no cemitério)' : ''}.${!toTop && (st.players[S.me].hand || []).some((h) => missesAsCost(card(h.code))) ? ' Não descarte quem tem efeito "quando for pro cemitério": como custo ele perde o momento.' : ''}`)];
     }
     // 2) alvo de efeito meu que destrói/devolve/bane: sempre carta dele, nunca minha
@@ -1510,6 +1518,7 @@
     if (L.noAttack) return [step('baixar', c.code, `<b>${esc(c.name)}</b> em <b>defesa</b>: você não pode atacar neste turno (${L.src.map((x) => esc(card(x).name)).join(', ')}).`)];
     const rv = reviveTarget(c);
     const rvReady = rv && st.players[S.me].grave.some((g) => card(g).nameEn === rv);
+    if ((c.atk ?? 0) < 0) return [step('info', c.code, `<b>${esc(c.name)}</b>: o ATK dele é calculado quando entra (veja na tela). Ataque se ficar maior que ${best ? `${esc(card(best.code).name)} (${best.atk})` : 'o que ele tem'}.`)];
     if ((c.atk || 0) < 1000 && (c.def || 0) > (c.atk || 0) && !rvReady) return [step('baixar', c.code, `<b>${esc(c.name)}</b> em <b>defesa</b> (DEF ${c.def}): com ${c.atk} de ATK ele não ganha batalha e em ataque você toma dano à toa.`)];
     if (!best || c.atk > best.atk) return [step('invocar', c.code, `<b>${esc(c.name)}</b> em <b>ataque</b>${best ? `: passa ${esc(card(best.code).name)} (${best.atk})` : ': o campo dele não tem monstro em ataque mais forte'}.`)];
     return [step('baixar', c.code, `<b>${esc(c.name)}</b> em <b>defesa</b>: ${esc(card(best.code).name)} (${best.atk}) passa o seu ATK (${c.atk}).`)];
