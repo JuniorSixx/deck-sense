@@ -81,7 +81,7 @@ function checkPrivacy(snap) {
   for (const zone of ['monsters', 'spells']) {
     for (const m of op[zone] || []) {
       if (!m) continue;
-      if (!m.faceup && (m.code || m.known)) {
+      if (!m.faceup && (m.code || m.known) && m.mem == null) { // mem: já tinha sido mostrada antes de virar pra baixo
         leaks.push(`carta virada do oponente em ${zone}[${m.seq}] vazou code=${m.code}/known=${m.known}`);
       }
     }

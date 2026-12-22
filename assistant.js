@@ -15,7 +15,7 @@
     COUNTER: 0x100000, FLIP: 0x200000 };
   const MSG = { WIN: 5, SEL_BATTLE: 10, SEL_IDLE: 11, SEL_EFFECTYN: 12, SEL_YESNO: 13, SEL_OPTION: 14, SEL_CARD: 15,
     SEL_CHAIN: 16, SEL_PLACE: 18, SEL_POSITION: 19, SEL_TRIBUTE: 20, SEL_SUM: 23, SEL_UNSELECT: 26,
-    CONFIRM_CARDS: 31, NEW_TURN: 40, NEW_PHASE: 41, MOVE: 50, POS_CHANGE: 53, SET: 54, SUMMONING: 60,
+    CONFIRM_CARDS: 31, NEW_TURN: 40, NEW_PHASE: 41, SHUFFLE_SET: 36, MOVE: 50, POS_CHANGE: 53, SET: 54, SWAP: 55, SUMMONING: 60,
     SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, CHAIN_END: 74, DRAW: 90, DAMAGE: 91, RECOVER: 92,
     LPUPDATE: 94, PAY_LPCOST: 100, ATTACK: 110 };
   const SELECTS = new Set([10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22, 23, 24, 25, 26]);
@@ -26,7 +26,7 @@
   const S = {
     lib: null, data: null, pt: null, byCode: new Map(), duel: null,
     synchro: null, me: null, manualMe: false, pending: null, prompt: null, lastEvent: null,
-    turn: 0, chainLen: 0, chainCodes: [], turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [],
+    turn: 0, chainLen: 0, chainCodes: [], turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], oppMem: new Map(),
     mainMod: null, validator: null, idToPass: null,
   };
 
@@ -218,7 +218,7 @@
       if (!strongOther) return;
       S.manualMe = false; S.meConfirmed = false; S.me = null; S.meZ = 0; S.meStrong = [false, false];
       if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; }
-      S.oppSeen.clear(); S.state = null; S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; S.prompt = null;
+      S.oppSeen.clear(); S.oppMem.clear(); S.state = null; S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; S.prompt = null;
       S.meNote = 'O lado que você escolheu jogou sem nenhum clique seu, então não é o seu. Voltei pra detecção automática.';
     }
     S.meZ = Math.max(-6, Math.min(6, S.meZ + (player === 0 ? w : -w)));
@@ -227,7 +227,7 @@
     if (want == null || !S.meStrong[want]) return; // cliques de leitura no turno dele nunca decidem sozinhos
     if (S.meConfirmed && want === S.me) return;
     if (S.meConfirmed && Math.abs(S.meZ) < 4) return; // pra trocar depois de confirmado precisa de muita prova
-    if (S.meConfirmed) { if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; } S.oppSeen.clear(); } // registros do lado errado vão fora
+    if (S.meConfirmed) { if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; } S.oppSeen.clear(); S.oppMem.clear(); } // registros do lado errado vão fora
     S.me = want; S.meConfirmed = true; S.meGuessed = false; S.meNote = null; S.meZ = want === 0 ? 2 : -2;
     S.lastAdviceFor = null; S.lastAdvice = null; S.lastAdviceState = null;
     S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null;
@@ -243,7 +243,7 @@
     try { clearTimeout(timer); } catch {}
     S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; locksMemo = null;
     Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meNote: null, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
-      turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], synchro: null, equips: [], state: null, over: null });
+      turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), oppMem: new Map(), acts: [], synchro: null, equips: [], state: null, over: null });
   }
 
   const opp = () => (S.me == null ? null : 1 - S.me);
@@ -313,11 +313,13 @@
       const monsters = (P.monsters || []).map((x) => {
         if (!x) return null;
         if (mine || (x.known && x.faceup)) return { seq: x.seq, faceup: !!x.faceup, atkPos: !!x.atkPos, known: true, code: x.code || 0, atk: x.atk, def: x.def, level: x.level };
+        if (x.known && x.mem != null) return { seq: x.seq, faceup: false, atkPos: !!x.atkPos, known: true, mem: x.mem, code: x.code, atk: x.atk, def: x.def, level: x.level }; // já tinha sido mostrada
         return { seq: x.seq, faceup: false, atkPos: !!x.atkPos, known: false, code: 0, atk: null, def: null, level: null };
       });
       const spells = (P.spells || []).map((x) => {
         if (!x) return null;
         if (mine || (x.known && x.faceup)) return { seq: x.seq, faceup: !!x.faceup, known: true, code: x.code || 0 };
+        if (x.known && x.mem != null) return { seq: x.seq, faceup: false, known: true, mem: x.mem, code: x.code };
         return { seq: x.seq, faceup: false, known: false, code: 0 };
       });
       return {
@@ -413,7 +415,7 @@
       turno: S.turn, fase: PHASES[S.phase] || '', momento: PROMPT_NAME[m.type] || String(m.type),
       lp: st ? { eu: st.players[S.me].lp, oponente: st.players[1 - S.me].lp } : null,
       mao: st && st.players[S.me].hand ? st.players[S.me].hand.map((h) => card(h.code).name) : null,
-      campoOponente: st ? st.players[1 - S.me].monsters.filter(Boolean).map((x) => (x.known ? `${card(x.code).name} ${x.atkPos ? 'ATK ' + x.atk : 'DEF ' + x.def}` : 'virado pra baixo')) : null,
+      campoOponente: st ? st.players[1 - S.me].monsters.filter(Boolean).map((x) => (x.known ? `${card(x.code).name} ${x.atkPos ? 'ATK ' + x.atk : 'DEF ' + x.def}${x.faceup ? '' : ' (virado)'}` : 'virado pra baixo')) : null,
       opcoes: optionsOf(m),
       sugestao: adviceText(S.lastAdvice),
       jogou: describeResponse(m, big(resp)),
@@ -427,7 +429,48 @@
     S.oppSeen.set(code, { n: prev.n + 1, how });
   };
 
+  // ---------- memória das cartas viradas de volta ----------
+  // Só entra carta que ficou pública naquela zona (virada pra cima, ativada, vinda do cemitério). Se ela é virada
+  // pra baixo sem sair do lugar (Livro da Lua, Espantalho que se baixa de novo), continua sendo a mesma carta.
+  // Entrada: { code, up, turn }. turn = turno em que foi virada pra baixo.
+  const isUp = (pos) => pos != null && (pos & (POS.FU_ATK | POS.FU_DEF)) !== 0;
+  const memKey = (c, l, s) => `${c}:${l}:${s}`;
+  const onField = (l) => l === LOC.MZONE || l === LOC.SZONE;
+  function memFaceUp(c, l, s, code) { if (onField(l) && s != null && code) S.oppMem.set(memKey(c, l, s), { code: Number(code), up: true, turn: null }); }
+  function memFaceDown(c, l, s) { const e = S.oppMem.get(memKey(c, l, s)); if (e && e.up) { e.up = false; e.turn = S.turn; } }
+  function remember(m) {
+    const t = m.type;
+    if (t === MSG.MOVE) {
+      const from = m.from || {}, to = m.to || {};
+      const k = memKey(from.controller, from.location, from.sequence);
+      const was = onField(from.location) ? S.oppMem.get(k) : null;
+      if (was) S.oppMem.delete(k);
+      if (!onField(to.location)) return;
+      const k2 = memKey(to.controller, to.location, to.sequence);
+      S.oppMem.delete(k2);
+      const pubFrom = from.location === LOC.GRAVE || (from.location === LOC.REMOVED && isUp(from.position)) || (onField(from.location) && isUp(from.position)) || (trusted() && from.controller === S.me && from.location);
+      if (isUp(to.position)) memFaceUp(to.controller, to.location, to.sequence, m.card);
+      else if (was || (pubFrom && m.card)) S.oppMem.set(k2, { code: was ? was.code : Number(m.card), up: false, turn: S.turn });
+    } else if (t === MSG.POS_CHANGE) {
+      if (isUp(m.prev_position) || isUp(m.position)) memFaceUp(m.controller, m.location, m.sequence, m.code);
+      if (m.position != null && !isUp(m.position)) memFaceDown(m.controller, m.location, m.sequence);
+    } else if (t === MSG.CHAINING) {
+      if (m.controller != null) memFaceUp(m.controller, m.location, m.sequence, m.code);
+    } else if (t === MSG.SWAP) {
+      const a = m.card1 || {}, b = m.card2 || {};
+      const ka = memKey(a.controller, a.location, a.sequence), kb = memKey(b.controller, b.location, b.sequence);
+      const ea = S.oppMem.get(ka), eb = S.oppMem.get(kb);
+      S.oppMem.delete(ka); S.oppMem.delete(kb);
+      if (ea) S.oppMem.set(kb, ea);
+      if (eb) S.oppMem.set(ka, eb);
+    } else if (t === MSG.SHUFFLE_SET) {
+      // embaralhou as baixadas: não dá mais pra saber qual é qual
+      for (const [k, e] of [...S.oppMem]) if (!e.up && Number(k.split(':')[1]) === m.location) S.oppMem.delete(k);
+    }
+  }
+
   function onMessage(m) {
+    try { remember(m); } catch {}
     const t = m.type;
     if (SELECTS.has(t)) {
       S.pending = { type: t, player: m.player, t: performance.now(), msg: m };
@@ -542,6 +585,17 @@
       const hand = mine ? q(p, LOC.HAND).filter(Boolean).map((x) => ({ code: x.code, atk: x.attack, def: x.defense, level: x.level })) : null;
       const deck = mine ? q(p, LOC.DECK).filter(Boolean).map((x) => x.code).sort((a, b) => a - b) : null; // só contagem, nunca a ordem
       const extra = mine ? q(p, LOC.EXTRA).filter(Boolean).map((x) => x.code) : null;
+      // confere a memória com o que está à vista e devolve a identidade das que foram viradas de volta
+      for (const [l, list] of [[LOC.MZONE, mon], [LOC.SZONE, st]]) list.forEach((x, i) => {
+        const k = memKey(p, l, i);
+        if (!x) { S.oppMem.delete(k); return; }
+        if (x.faceup) { if (pub(x) || x.known) memFaceUp(p, l, i, x.code); return; }
+        memFaceDown(p, l, i);
+        const e = S.oppMem.get(k);
+        if (mine || !e || !trusted()) return;
+        const c = card(e.code);
+        Object.assign(x, { known: true, code: e.code, mem: e.turn }, l === LOC.MZONE ? { atk: c.atk, def: c.def, level: c.level } : {});
+      });
       return {
         lp: fp.lp > 0x7fffffff ? 0 : fp.lp, deckSize: fp.deck_size, handSize: fp.hand_size ?? q(p, LOC.HAND).filter(Boolean).length, graveSize: fp.grave_size,
         banishSize: fp.banish_size, extraSize: fp.extra_size,
@@ -737,6 +791,26 @@
     syncEquips(P);
     return { ...proj, players: proj.players.map((x, i) => (i === S.me ? P : x)) };
   }
+  // baixadas dele que eu já conheço e que param ataque. all = tira o monstro todo; senão só nega um ataque
+  // carta baixada neste turno não ativa: a que já parou um ataque e se baixou de novo está gasta até o próximo turno
+  const memSpent = (x) => !!(x && !x.faceup && x.known && x.mem != null && x.mem === S.turn && !isMonster(card(x.code)));
+  const isSetST = (x) => !!x && !x.faceup && !memSpent(x);
+  function atkStops(P) {
+    return P.spells.filter((x) => x && x.known && isSetST(x) && /(?:opponent'?s|a|an) monster declares an attack/i.test(normText(card(x.code).textEn || '')))
+      .map((x) => ({ code: x.code, all: !/negate (?:the|that) attack/i.test(card(x.code).textEn) }));
+  }
+  // baixada que pode tirar o monstro equipado (a que só nega ataque eu já desconto à parte)
+  const equipRisk = (P) => { const soft = new Set(atkStops(P).filter((x) => !x.all).map((x) => x.code)); return P.spells.some((x) => isSetST(x) && !(x.known && soft.has(x.code))); };
+  // conta com o pior caso: ele usa no ataque mais forte
+  function dropStopped(pool, stops) {
+    let left = pool.slice();
+    for (const s of stops) {
+      const top = left.slice().sort((a, b) => b.atk - a.atk)[0];
+      if (!top) break;
+      left = left.filter((a) => (s.all && top.seq != null ? a.seq !== top.seq : a !== top));
+    }
+    return left;
+  }
   // cada ataque vira uma vaga: Ben Kei com 2 equipamentos são 3 vagas do mesmo monstro
   function attackSlots(list, inTurn) {
     const out = [];
@@ -767,7 +841,7 @@
     if (!avail.length) return null;
     const fight = (pr) => {
       const L = locks(pr);
-      return simBattle(pr.players[S.me].monsters.filter((m) => m && m.faceup && m.atkPos && !m.cantAttack && canAttackUnder(L, m)), op, true);
+      return simBattle(pr.players[S.me].monsters.filter((m) => m && m.faceup && m.atkPos && !m.cantAttack && canAttackUnder(L, m)), op, true, L.trapLock ? [] : atkStops(op));
     };
     const oppTop = Math.max(0, ...op.monsters.filter((m) => m && m.known && m.faceup).map((m) => m.atk || 0));
     const U = (r, n) => r.dmg + 800 * r.kills - n * (risky ? 1200 : 700);
@@ -841,7 +915,41 @@
   // limpa todas as magias/armadilhas do campo: destruindo ou devolvendo
   const wipesST = (c) => (/return all spell and trap cards on the field to the hand/i.test(c.textEn || '') ? 'return' : /destroy all spell (?:and|or) trap cards|destroy all spell\/trap/i.test(c.textEn || '') ? (/your opponent controls/i.test(c.textEn) ? 'opp' : 'all') : null);
 
+  // o plano de ataque já descontando as baixadas que você conhece
   function planBattle(st, attackers) {
+    const out = planBattleRaw(st, attackers);
+    const op = st.players[opp()];
+    const lockT = locks(st).trapLock;
+    const stops = lockT ? [] : atkStops(op);
+    if (!out.some((s) => s.kind === 'atacar')) return out;
+    if (!stops.length) {
+      const spent = lockT ? null : op.spells.find((x) => memSpent(x) && /declares an attack/i.test(card(x.code).textEn || ''));
+      if (spent) out.push(step('info', spent.code, `<b>${esc(card(spent.code).name)}</b> já foi usada e se baixou de novo: neste turno ela não ativa outra vez.`));
+      return out;
+    }
+    const me = st.players[S.me];
+    const list = attackers.map((a) => { const m = me.monsters.find((x) => x && x.seq === a.sequence); return { code: a.code, atk: (m || {}).atk ?? a.atk ?? a.c.atk, seq: a.sequence, eqs: (m || {}).eqs || equipsOn(st, a.sequence) }; }).filter((a) => a.atk > 0);
+    const slots = attackSlots(list, true), left = dropStopped(slots, stops);
+    const nm = [...new Set(stops.map((x) => `<b>${esc(card(x.code).name)}</b>`))].join(' e ');
+    const code = stops[0].code;
+    const which = op.spells.filter((x) => x && !x.faceup).length > stops.length ? 'Entre as baixadas dele tem' : stops.length > 1 ? 'As baixadas dele são' : 'A baixada dele é';
+    if (!left.length) {
+      const res = out.filter((s) => s.kind === 'aviso' && s.noAtk != null);
+      res.push(step('aviso', code, `Atacar não dá dano agora: ${which.charAt(0).toLowerCase() + which.slice(1)} ${nm}, que você já viu, e ela ${stops.some((x) => x.all) ? 'tira o seu atacante' : `nega ${slots.length > 1 ? 'os ataques que você tem' : 'o único ataque que você tem'}`}. Não gaste carta por este ataque.`, { noAtk: -1, mem: true }));
+      res.stats = { lethal: 0, dmg: 0, killed: 0, soft: 0 };
+      return res;
+    }
+    const sim = simBattle(list, op, false, stops, true);
+    const s0 = out.stats || { lethal: 0, dmg: 0, killed: 0, soft: 0 };
+    const dmg = Math.min(s0.dmg, sim.dmg);
+    const plain = (h) => h.replace(/,? (?:e )?ele tem \d+ LP/, '');
+    const res = out.filter((s) => dmg >= op.lp || s.kind !== 'letal' || /Se o virado|campo dele limpo/.test(s.html)).map((s) => (s.kind !== 'letal' || dmg >= op.lp ? s : { ...s, kind: 'depois', html: plain(s.html) }));
+    const at = res.findIndex((s) => s.kind === 'atacar');
+    res.splice(at, 0, step('aviso', code, `${which} ${nm}, que você já viu: conte com ${stops.length > 1 ? `${stops.length} ataques parados` : '1 ataque parado'}.${dmg ? ` Descontando isso, sobra ${dmg} de dano${dmg >= op.lp ? ', e ainda fecha o jogo' : ''}.` : ''}${new Set(list.map((a) => a.seq)).size > 1 ? ' Comece pelo ataque mais fraco.' : ''}`, { mem: true }));
+    res.stats = { ...s0, dmg, lethal: dmg >= op.lp ? 1 : 0, killed: Math.min(s0.killed, sim.kills), soft: Math.max(0, (s0.soft || 0) - Math.max(...slots.map((x) => x.atk))) };
+    return res;
+  }
+  function planBattleRaw(st, attackers) {
     const me = st.players[S.me], op = st.players[opp()];
     const mons = me.monsters.filter(Boolean);
     const monAt = (a) => mons.find((x) => x.seq === a.sequence);
@@ -851,7 +959,7 @@
     const atk = attackSlots(each, true);
     const nSlots = (a) => atk.filter((x) => x.seq === a.seq).length;
     const targets = op.monsters.filter(Boolean);
-    const setST = locks(st).trapLock ? 0 : op.spells.filter((s) => s && !s.faceup).length; // com Jinzo/Decreto em campo as armadilhas dele não funcionam
+    const setST = locks(st).trapLock ? 0 : op.spells.filter(isSetST).length; // com Jinzo/Decreto em campo as armadilhas dele não funcionam
     const out = [];
     if (!targets.length) {
       const total = atk.reduce((s, a) => s + a.atk, 0);
@@ -868,14 +976,18 @@
     let dealt = 0; // dano que já entra atacando monstros (incluindo perfurante)
     let killed = 0;
     let soft = 0; // dano que entra se o monstro virado sair
+    const sink = sinkOf(targets);
+    if (sink && !atk.some((a) => a.atk > sink.atk)) out.push(step('aviso', sink.code, `<b>Não ataque ${esc(card(sink.code).name)}</b>: não é destruído em batalha e nenhum monstro seu passa o ATK dele (${sink.atk}).`, { noAtk: sink.seq }));
     const known = targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def));
     const boosts = (st.players[S.me].hand || []).map((h) => card(h.code)).filter((c) => /damage step/i.test(c.textEn) && /gains? (\d+) ATK/i.test(c.textEn) && handEffect(c))
       .map((c) => ({ code: c.code, plus: +c.textEn.match(/gains? (\d+) ATK/i)[1], arche: (c.textEn.match(/your "([^"]+)" monster/i) || [])[1] }));
     for (const t of known) {
       const tn = esc(card(t.code).name);
       const th = threatInfo(t.code);
+      if (t === sink) { cleared = false; continue; } // fica por último: recebe os ataques que sobrarem
       if (th.reflect || th.noBattle) {
         cleared = false;
+        if (!th.reflect && t.atkPos) continue; // o dano vai no outro
         out.push(step('aviso', t.code, `<b>Não ataque ${tn}</b>: ${th.reflect ? 'quando é atacado, você toma dano igual ao ATK do seu atacante' : 'não é destruído em batalha'}${th.reflect && th.noBattle ? ' e ele não morre' : ''}. Tire ele com efeito (devolver pra mão, banir).`, { noAtk: t.seq }));
         continue;
       }
@@ -893,7 +1005,7 @@
         if (again) { a.again.left = 0; pool.push({ ...a }); }
         dealt += dmg;
         killed++;
-        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def})${ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}${again ? ' e ataca de novo em seguida' : ''}.`, { alvo: t.seq, seq: a.seq }));
+        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}${t.faceup ? '' : ', virado, mas você já viu'})${ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}${again ? ' e ataca de novo em seguida' : ''}.${th.burnBack ? ` Quando ele morre, você toma ${a.atk} de dano, o ATK de quem atacou.` : ''}`, { alvo: t.seq, seq: a.seq }));
       } else {
         // bônus da mão na Etapa de Dano (Kalut): vira a batalha?
         const boost = boosts.find((b) => pool.some((a) => (!b.arche || inArche(a.code, b.arche)) && a.atk + b.plus > need));
@@ -909,7 +1021,7 @@
         }
         cleared = false;
         if (atk.some((x) => x.atk > need)) { out.push(step('info', t.code, `Não sobra atacante pra <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}) neste turno.`)); continue; }
-        out.push(step('aviso', t.code, `Nenhum monstro seu passa <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}). Não ataque ele.`));
+        out.push(step('aviso', t.code, `Nenhum monstro seu passa <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}${t.faceup ? '' : ', virado, mas você já viu'}). Não ataque ele.`));
       }
     }
     const hidden = targets.filter((t) => !t.known).length;
@@ -942,6 +1054,15 @@
         }
         }
       }
+    }
+    if (sink) {
+      const g = new Map();
+      for (const a of pool) if (a.atk > sink.atk) { const k = a.seq ?? a.name; if (!g.has(k)) g.set(k, { a, n: 0 }); g.get(k).n++; }
+      for (const { a, n } of g.values()) {
+        dealt += (a.atk - sink.atk) * n;
+        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${esc(card(sink.code).name)}</b> (ATK ${sink.atk})${n > 1 ? ` <b>${n} vezes</b>` : ''}: ele não morre em batalha, mas passa ${(a.atk - sink.atk) * n} de dano.`, { alvo: sink.seq, seq: a.seq }));
+      }
+      pool.length = 0;
     }
     let totalDmg = dealt;
     if (cleared && pool.length) {
@@ -1157,12 +1278,21 @@
       const lockSt = L.oppTargets.filter((x) => x.z === 's');
       if (lockSt.length) return [`Destrua <b>${esc(card(lockSt[0].code).name)}</b>: é ela que trava o seu jogo.`, 2.8];
       if (!oppST) return ['Ele não tem carta baixada. Baixe e guarde.', -1];
+      const stop = L.trapLock ? null : atkStops(op)[0];
+      if (stop && me.monsters.some((m) => m && m.faceup && m.atkPos) && bpLeft()) return [`Destrua <b>${esc(card(stop.code).name)}</b>, a baixada que você já viu, <b>antes</b> de atacar.`, 2];
       if (ctx.attacking) return ['Destrua a carta baixada dele <b>antes</b> de atacar.', 2];
       return ['Melhor baixar e usar no fim do turno dele ou quando ele ativar a carta (pega ela sem chance de resposta).', 0];
     }
     if (textHas(c, /(take|gain) control/i)) {
-      const best = op.monsters.filter((m) => m && m.known).sort((a, b) => b.atk - a.atk)[0];
+      const best = op.monsters.filter((m) => m && m.known && (m.faceup || !/face-up/i.test(c.textEn || ''))).sort((a, b) => b.atk - a.atk)[0];
       const pr = S.prompt || {};
+      // já sei qual é a baixada dele: se ela para o único ataque que eu teria, roubar o monstro não rende nada
+      const stops = locks(st).trapLock ? [] : atkStops(op);
+      if (best && isSpell(c) && stops.length && pr.type === MSG.SEL_IDLE && !(pr.summons || []).length) {
+        const L = locks(st), rest = { ...op, monsters: op.monsters.map((m) => (m === best ? null : m)) };
+        const mine = me.monsters.filter((m) => m && m.faceup && m.atkPos && canAttackUnder(L, m)).map((m) => ({ code: m.code, atk: m.atk || 0, seq: m.seq, eqs: equipsOn(st, m.seq) }));
+        if (!simBattle([...mine, { code: best.code, atk: best.atk || 0, seq: 'novo' }], rest, false, stops, true).dmg) return [`Guarde: a baixada dele é <b>${esc(card(stops[0].code).name)}</b>, que você já viu, e ela para o ataque do monstro que você pegar.`, -1];
+      }
       if (best && isSpell(c) && pr.type === MSG.SEL_IDLE && !bpLeft() && !(pr.summons || []).some((x) => (card(x.code).level || 0) >= 5) && !(me.hand || []).some((h) => isMonster(card(h.code)) && (card(h.code).level || 0) >= 5) && ![...me.monsters.filter(Boolean), ...(me.hand || [])].some((x) => isTuner(x.code))) return ['Sem batalha neste turno e sem tributo pra fazer com ele: guarde.', -1];
       return best ? [`Pegue <b>${esc(card(best.code).name)}</b> (${best.atk}) pra atacar ou usar de tributo.`, 2] : ['Sem monstro bom dele pra pegar.', -1];
     }
@@ -1236,7 +1366,8 @@
     const t = card(code).textEn || '';
     const r = {
       reflect: /(attacked|attacks?).{0,120}inflict damage to your opponent equal to (the|that) (attacking )?monster'?s? ATK|inflict damage .{0,40}equal to the ATK of the attacking monster/i.test(t),
-      noBattle: /cannot be destroyed by battle/i.test(t),
+      noBattle: /cannot be destroyed by battle|this (?:card|monster) is not destroyed (?:as a result of|by) battle/i.test(t),
+      burnBack: /destroyed by battle.{0,60}inflict damage to your opponent equal to the ATK of the monster that destroyed/i.test(t),
       onDestroy: /(when|if) this (face-up )?card (is destroyed|is removed from the field|leaves the field|is sent to the (graveyard|gy)).{0,80}special summon/i.test(t),
     };
     _thr.set(code, r);
@@ -1920,12 +2051,30 @@
   // quanto um monstro meu "vale" no campo (pra tributo, material e ordem de ataque)
   const monValue = (m) => (m.atk || 0) + (/when this card destroys .* by battle/i.test(card(m.code).textEn) ? 300 : 0) + (piercing(m.code) ? 150 : 0)
     - (/token/i.test(card(m.code).nameEn) ? 600 : 0) - (m.faceup === false ? 100 : 0) - (graveEffect(card(m.code)) ? 400 : 0);
+  // não morre em batalha mas está em ataque: não sai do campo, só que cada ataque passa dano
+  const sinkOf = (targets) => targets.filter((t) => t.known && t.faceup && t.atkPos && threatInfo(t.code).noBattle && !threatInfo(t.code).reflect).sort((a, b) => a.atk - b.atk)[0] || null;
   // simula a batalha: atacantes [{atk, code}] contra o campo público dele
   // est: supõe DEF 1800 nos virados dele (só pra decidir equipamento)
-  function simBattle(attackers, op, est) {
-    const pool = attackSlots(attackers).sort((a, b) => a.atk - b.atk);
+  function simBattle(attackers, op, est, stops, inTurn) {
+    const slots = attackSlots(attackers, inTurn);
+    if (!stops || !stops.length) return simSlots(slots, op, est);
+    // ele escolhe em qual ataque usar: vale o pior resultado pra mim. As demais paradas saem do mais forte
+    const rest = dropStopped(slots, stops.slice(1)), s0 = stops[0], done = new Set();
+    let worst = null;
+    for (const a of rest) {
+      const k = `${a.seq}:${a.atk}`;
+      if (done.has(k)) continue;
+      done.add(k);
+      const r = simSlots(rest.filter((x) => (s0.all && a.seq != null ? x.seq !== a.seq : x !== a)), op, est);
+      if (!worst || r.dmg < worst.dmg || (r.dmg === worst.dmg && r.kills < worst.kills)) worst = r;
+    }
+    return worst || { dmg: 0, kills: 0 };
+  }
+  function simSlots(slots, op, est) {
+    const pool = slots.map((a) => ({ ...a, again: { ...a.again } })).sort((a, b) => a.atk - b.atk);
     const targets = op.monsters.filter(Boolean);
     let dmg = 0, kills = 0, cleared = true;
+    const sink = sinkOf(targets);
     for (const t of targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def))) {
       const th = threatInfo(t.code);
       if (th.reflect || th.noBattle) { cleared = false; continue; }
@@ -1944,6 +2093,7 @@
       cleared = false; if (pool.length) pool.shift();
     }
     if (cleared) dmg += pool.reduce((s, a) => s + a.atk, 0);
+    else if (sink) dmg += pool.reduce((s, a) => s + Math.max(0, a.atk - sink.atk), 0);
     return { dmg, kills };
   }
 
@@ -2272,7 +2422,7 @@
     };
     dfs(0, 0);
 
-    const riskyBackrow = !locks(st).trapLock && (st.players[opp()].spells || []).some((x) => x && !x.faceup);
+    const riskyBackrow = !locks(st).trapLock && (st.players[opp()].spells || []).some(isSetST);
     const better = (a, b) => {
       if (!b) return true;
       if (a.lethal !== b.lethal) return a.lethal > b.lethal;
@@ -2305,9 +2455,9 @@
         const sets = out.filter((s, i) => !optSet.has(i) && s.kind === 'baixar' && s.code && !isMonster(card(s.code))).slice(0, freeST(proj.players[S.me]));
         if (sets.length && !comboSteps.some((s) => wipesST(card(s.code)))) proj = Object.assign(projectState(proj, sets), { returned: proj.returned });
       }
-      const oppSet = proj.players[opp()].spells.filter((x) => x && !x.faceup).length;
+      const oppSet = proj.players[opp()].spells.filter(isSetST).length;
       const avail = anyEquip || proj.returned || comboSteps.some((s) => s.searchEquip) ? equipAvail(st, steps, proj) : [];
-      const eqp = bestEquipPlay(proj, avail, riskyBackrow && oppSet > 0);
+      const eqp = bestEquipPlay(proj, avail, riskyBackrow && equipRisk(proj.players[opp()]));
       if (eqp) proj = withEquips(proj, eqp.list, eqp.seq);
       // monstro fraco que só presta equipado não entra pelado em campo; buscar equipamento só se for usar
       if (comboSteps.some((s) => s.frail && !(eqp && eqp.mcode === s.frail))) continue;
@@ -2319,7 +2469,7 @@
       const oppProjBest = proj.players[opp()].monsters.filter((m) => m && m.known && m.faceup).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
       const boostedOnly = chosen && chosen.boost && !eqp && !fieldBeater && oppProjBest && comboSteps.some((s) => s.kind === 'invocar' && s.code === chosen.c.code);
       const rawPlan = boostedOnly ? null : planBattle(proj, atk);
-      const plan = boostedOnly ? [step('atacar', 0, `Ataque <b>${esc(card(oppProjBest.code).name)}</b> com o monstro turbinado.`)] : rawPlan.filter((x) => x.kind !== 'aviso' || /Não ataque/.test(x.html));
+      const plan = boostedOnly ? [step('atacar', 0, `Ataque <b>${esc(card(oppProjBest.code).name)}</b> com o monstro turbinado.`)] : rawPlan.filter((x) => x.kind !== 'aviso' || x.mem || /Não ataque/.test(x.html));
       const stStats = boostedOnly ? { lethal: 0, dmg: Math.max(0, (chosen.atk || 0) - (oppProjBest.atk || 0)), killed: 1 } : (rawPlan.stats || { lethal: 0, dmg: 0, killed: 0 });
       const oppMonsNow = proj.players[opp()].monsters.filter(Boolean).length;
       const oppSpellsNow = proj.players[opp()].spells.filter(Boolean).length;
@@ -3065,7 +3215,7 @@
       const atk = projMons.filter((m) => m.atkPos && m.faceup && !m.cantAttack && canAttackUnder(L2, m))
         .map((m) => ({ code: m.code, sequence: m.seq, c: card(m.code), atk: m.atk }));
       const oppProjBest = proj.players[opp()].monsters.filter((m) => m && m.known && m.faceup).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
-      const plan = chosen && chosen.boost && !fieldBeater && oppProjBest ? [step('atacar', 0, `Ataque <b>${esc(card(oppProjBest.code).name)}</b> com o monstro turbinado.`)] : planBattle(proj, atk).filter((x) => x.kind !== 'aviso' || /Não ataque/.test(x.html));
+      const plan = chosen && chosen.boost && !fieldBeater && oppProjBest ? [step('atacar', 0, `Ataque <b>${esc(card(oppProjBest.code).name)}</b> com o monstro turbinado.`)] : planBattle(proj, atk).filter((x) => x.kind !== 'aviso' || x.mem || /Não ataque/.test(x.html));
       const attacks = plan.some((x) => x.kind === 'atacar' || x.kind === 'letal');
       out.push(step('depois', 0, attacks ? 'Depois vá pra Batalha:' : 'Não tem ataque bom neste turno: termine o turno sem atacar.'));
       plan.slice(0, 5).forEach((x) => out.push(x));
@@ -3577,7 +3727,8 @@
       const darkBurn = +(((normText(act.textEn || '').match(/inflict (\d+) damage to your opponent if it is a dark monster/i)) || [])[1] || 0);
       const pubTheirs = theirs.map((x) => {
         const z = x.location === LOC.MZONE ? op.monsters[x.sequence] : x.location === LOC.SZONE ? op.spells[x.sequence] : null;
-        if (!z || !z.known || !z.faceup) return { x, sc: 100, label: 'carta baixada dele', dark: false };
+        if (z && z.known && !z.faceup && x.location === LOC.SZONE) return { x, sc: atkStops(op).some((k) => k.code === z.code) ? 120 : 60, code: z.code, label: `<b>${esc(card(z.code).name)}</b> (baixada, você já viu)`, mem: true };
+        if (!z || !z.known) return { x, sc: 100, label: 'carta baixada dele', dark: false };
         const cc = card(z.code);
         const lk = Object.keys(lockKind(z.code)).length;
         const th = threatInfo(z.code);
@@ -3591,6 +3742,7 @@
         const why = best.lethalDark ? `é DARK: dá ${darkBurn} de dano e <b>fecha o jogo</b> (ele tem ${op.lp} LP)`
           : best.lk ? 'é a trava dele em campo'
             : best.isDark ? `tira a ameaça e ainda dá ${darkBurn} de dano (é DARK)`
+              : best.mem ? 'é ela que para o seu ataque'
               : best.th && (best.th.noBattle || best.th.reflect) ? 'não dá pra tirar em batalha'
                 : 'é a carta mais forte dele em campo';
         return [step(best.lethalDark ? 'letal' : 'material', best.code, `Escolha ${best.label} com <b>${esc(act.name)}</b>: ${why}.${mine.length ? ' (Nunca escolha carta sua.)' : ''}`)];
@@ -3626,7 +3778,7 @@
       const pr = projectState(st, [{ kind: 'especial', code: c.code }]);
       const nw = pr.players[S.me].monsters.filter((m) => m && m.code === c.code).slice(-1)[0];
       const av = st.players[S.me].hand.filter((h) => equipInfo(h.code)).map((h) => ({ code: h.code, from: 'hand' }));
-      const eq = nw && bestEquipPlay(pr, av, !L.trapLock && op.spells.some((x) => x && !x.faceup));
+      const eq = nw && bestEquipPlay(pr, av, !L.trapLock && equipRisk(op));
       if (eq && eq.mcode === c.code) return [step('invocar', c.code, `<b>${esc(c.name)}</b> em <b>ataque</b>: ele vai receber ${eq.list.map((e) => `<b>${esc(card(e.code).name)}</b>`).join(' + ')} e atacar neste turno.`)];
     }
     if ((c.atk || 0) < 1000 && (c.def || 0) > (c.atk || 0) && !rvReady) return [step('baixar', c.code, `<b>${esc(c.name)}</b> em <b>defesa</b> (DEF ${c.def}): com ${c.atk} de ATK ele não ganha batalha e em ataque você toma dano à toa.`)];
@@ -3964,7 +4116,7 @@
           const mine = [...me.monsters, ...me.spells].filter(Boolean);
           html += '<h4>Seu campo</h4>' + (mine.map((x) => cardRow(x.code, x.atk != null ? `${x.atkPos ? 'ATK ' + x.atk : 'DEF ' + x.def}${x.faceup ? '' : ' · baixado'}` : (x.faceup ? '' : 'baixada'))).join('') || '<div class="empty">vazio</div>');
           const theirs = [...op.monsters, ...op.spells].filter(Boolean);
-          html += '<h4>Campo do oponente</h4>' + (theirs.map((x) => (x.known ? cardRow(x.code, x.atk != null ? (x.atkPos ? 'ATK ' + x.atk : 'DEF ' + x.def) : '') : facedown('Carta virada pra baixo'))).join('') || '<div class="empty">vazio</div>');
+          html += '<h4>Campo do oponente</h4>' + (theirs.map((x) => (x.known ? cardRow(x.code, x.atk != null ? (x.atkPos ? 'ATK ' + x.atk : 'DEF ' + x.def) + (x.faceup ? '' : ' · virado, você já viu') : x.faceup ? '' : 'baixada, você já viu') : facedown('Carta virada pra baixo'))).join('') || '<div class="empty">vazio</div>');
           html += '<div class="sub" style="margin-top:8px">Clique numa carta pra ler o efeito.</div>';
         }
       } else if (tab === 'par') {

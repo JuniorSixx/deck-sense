@@ -15,7 +15,7 @@ Painel que aparece em cima do duelorigins.online com 4 abas:
 - **Partida**: LP, deck, mão e cemitério dos dois. Mostra também a chance de cada carta vir na sua próxima compra, as cartas que o oponente já mostrou e um aviso quando o deck dele estiver acabando.
 - **Deck**: lê os decks salvos no site e mostra a contagem, se o deck é válido no Edison e no GOAT, e a chance de cada carta vir na mão inicial.
 
-O assistente lê o estado direto do motor do jogo (ocgcore) que roda na página. **Ele nunca mostra a mão nem as cartas baixadas do oponente**: só aparece o que você veria na tela.
+O assistente lê o estado direto do motor do jogo (ocgcore) que roda na página. **Ele nunca mostra a mão nem as cartas baixadas do oponente**: só aparece o que você veria na tela. Se uma carta dele já apareceu e foi virada pra baixo de novo no mesmo lugar (Livro da Lua, Espantalho de Ferro-Velho), ele lembra qual é.
 
 ## Instalar no Chrome (ou Edge, Brave, Opera)
 
@@ -48,7 +48,7 @@ Cada duelo fica salvo **neste navegador** (no armazenamento do próprio site, na
 - os acontecimentos do duelo (turnos, invocações, ativações, dano);
 - cada decisão sua: turno, fase, sua mão, o campo visível do oponente, as opções que você tinha, **o que o assistente sugeriu** e **o que você jogou**.
 
-Carta escondida do oponente (mão, deck ou virada pra baixo) nunca é gravada.
+Carta escondida do oponente (mão, deck ou virada pra baixo) nunca é gravada, a não ser a que ele já tinha mostrado antes de virar de volta.
 
 Na aba **Partida**, embaixo:
 - **Baixar registros (.json)** gera o arquivo pra mandar pro Claude analisar.
@@ -60,7 +60,7 @@ O assistente procura os módulos do site pelo nome (`runtime-*.js` e `main-*.js`
 
 ## Decks
 
-A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK, Blackwing, Quickdraw Dandywarrior, Chain Burn (Ricape, 9º no DDEV06) e Warrior Aggro (guerreiros com equipamento). No site, use **Import deck** e escolha o arquivo.
+A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK, Blackwing, Quickdraw Dandywarrior, Chain Burn (Ricape, 9º no DDEV06) e Warrior Aggro (guerreiros com equipamento), mais uma variação dele com 3 Breaker pra tirar armadilha. No site, use **Import deck** e escolha o arquivo.
 
 ## Testes
 

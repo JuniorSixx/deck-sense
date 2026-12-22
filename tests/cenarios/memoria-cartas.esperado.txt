@@ -1,0 +1,69 @@
+baixada nova, não sei qual é: [[0,false,false,null]]
+se baixou de novo: [[98427577,true,false,4]]
+
+### mesmo turno: o Espantalho já foi gasto
+atacar | Mataza the Zapper ataca direto (1300).
+info | Scrap-Iron Scarecrow já foi usada e se baixou de novo: neste turno ela não ativa outra vez.
+
+### 2 turnos depois: Mataza e equipamentos contra o Espantalho conhecido
+info | Brain Control: Sem monstro bom dele pra pegar.
+ativar | Mage Power: equipe em Mataza the Zapper.
+ativar | United We Stand: equipe em Mataza the Zapper. Ele fica com 3100 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+aviso | A baixada dele é Scrap-Iron Scarecrow, que você já viu: conte com 1 ataque parado. Descontando isso, sobra 3100 de dano.
+atacar | Mataza the Zapper ataca direto 2 vezes (3100 cada, 6200 no total).
+
+### mesma coisa, com Machado: 2 ataques, 1 é negado
+ativar | Mage Power: equipe em Mataza the Zapper.
+ativar | Axe of Despair: equipe em Mataza the Zapper. Ele fica com 3300 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+aviso | A baixada dele é Scrap-Iron Scarecrow, que você já viu: conte com 1 ataque parado. Descontando isso, sobra 3300 de dano.
+atacar | Mataza the Zapper ataca direto 2 vezes (3300 cada, 6600 no total).
+
+### um ataque só contra o Espantalho conhecido: não gastar equipamento
+info | Brain Control: Sem monstro bom dele pra pegar.
+guardar | Mage Power: segure. Ela não muda a batalha deste turno o bastante, e se destruírem o monstro você perde as duas.
+guardar | United We Stand: segure. Ela não muda a batalha deste turno o bastante, e se destruírem o monstro você perde as duas.
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Atacar não dá dano agora: a baixada dele é Scrap-Iron Scarecrow, que você já viu, e ela nega o único ataque que você tem. Não gaste carta por este ataque.
+
+### Batalha: um ataque só contra o Espantalho conhecido
+aviso | Atacar não dá dano agora: a baixada dele é Scrap-Iron Scarecrow, que você já viu, e ela nega o único ataque que você tem. Não gaste carta por este ataque.
+
+### mesma coisa com Decreto Real ligado: ataque livre
+info | Brain Control: Sem monstro bom dele pra pegar.
+ativar | Mage Power: equipe em Hand of the Six Samurai.
+ativar | United We Stand: equipe em Hand of the Six Samurai. Ele fica com 3900 de ATK.
+depois | Depois vá pra Batalha:
+atacar | Hand of the Six Samurai ataca direto (3900).
+
+### Controle Cerebral pra atacar no Espantalho conhecido (duelo do print)
+info | Brain Control: Guarde: a baixada dele é Scrap-Iron Scarecrow, que você já viu, e ela para o ataque do monstro que você pegar.
+
+### Tufão na mão contra o Espantalho conhecido
+ativar | Mystical Space Typhoon: Destrua Scrap-Iron Scarecrow, a baixada que você já viu, antes de atacar.
+depois | Depois vá pra Batalha:
+atacar | Mataza the Zapper ataca direto 2 vezes (1300 cada, 2600 no total).
+entrou outra baixada, essa eu não conheço: [[98427577,true,false,4],[0,false,false,null]]
+embaralhou as baixadas, esqueci: [[0,false,false,null],[0,false,false,null]]
+
+virado com Livro da Lua: [[44508094,true,false,3],[85684223,true,true,null]]
+
+### Stardust virado e Reaper que não morre em batalha
+guardar | Axe of Despair: segure. Ela não muda a batalha deste turno o bastante, e se destruírem o monstro você perde as duas.
+depois | Depois vá pra Batalha:
+aviso | Nenhum monstro seu passa Stardust Dragon (DEF 2000, virado, mas você já viu). Não ataque ele.
+atacar | Marauding Captain (1200) ataca Reaper on the Nightmare (ATK 800): ele não morre em batalha, mas passa 400 de dano.
+saiu e entrou outro virado: não sei [[0,false,false,null],[85684223,true,true,null]]
+
+### Ben Kei contra Reaper em ataque: dano repetido
+ativar | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque).
+ativar | Mage Power: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 2500 de ATK e 3 ataques.
+depois | Depois vá pra Batalha:
+letal | As batalhas somam 5100 de dano e ele tem 4500 LP.
+atacar | Armed Samurai - Ben Kei (2500) ataca Reaper on the Nightmare (ATK 800) 3 vezes: ele não morre em batalha, mas passa 5100 de dano.
+
+### Zoma devolve o dano
+atacar | Marauding Captain (1200) ataca Zoma the Spirit (DEF 500). Quando ele morre, você toma 1200 de dano, o ATK de quem atacou.
+
+registro: {"seq":0,"faceup":false,"known":false,"code":0} {"seq":0,"faceup":false,"atkPos":false,"known":false,"code":0,"atk":null,"def":null,"level":null}
