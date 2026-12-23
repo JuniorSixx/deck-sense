@@ -149,6 +149,8 @@ function restoreAndRun(duel, snap) {
   S.attackedSeqs = new Set(ctx.attackedSeqs || []);
   S.attackCount = new Map(ctx.attackCount || []);
   S.equips = ctx.equips || [];
+  const V = S.viu[ctx.me], visto = ctx.visto || {};
+  Object.assign(V, { deck: visto.deck ? new Map(visto.deck) : null, deckTurn: visto.deckTurn || 0, hand: (visto.hand || []).slice(), late: new Map(visto.late || []) });
   S.prompt = JSON.parse(JSON.stringify(snap.prompt));
   S.state = st;
   const rawSteps = window.__DA_RAW_SUG(st);

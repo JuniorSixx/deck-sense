@@ -15,7 +15,7 @@
     COUNTER: 0x100000, FLIP: 0x200000 };
   const MSG = { WIN: 5, SEL_BATTLE: 10, SEL_IDLE: 11, SEL_EFFECTYN: 12, SEL_YESNO: 13, SEL_OPTION: 14, SEL_CARD: 15,
     SEL_CHAIN: 16, SEL_PLACE: 18, SEL_POSITION: 19, SEL_TRIBUTE: 20, SEL_SUM: 23, SEL_UNSELECT: 26,
-    CONFIRM_CARDS: 31, NEW_TURN: 40, NEW_PHASE: 41, SHUFFLE_SET: 36, MOVE: 50, POS_CHANGE: 53, SET: 54, SWAP: 55, SUMMONING: 60,
+    CONFIRM_DECKTOP: 30, CONFIRM_CARDS: 31, CONFIRM_EXTRATOP: 42, NEW_TURN: 40, NEW_PHASE: 41, SHUFFLE_SET: 36, MOVE: 50, POS_CHANGE: 53, SET: 54, SWAP: 55, SUMMONING: 60,
     SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, CHAIN_END: 74, DRAW: 90, DAMAGE: 91, RECOVER: 92,
     LPUPDATE: 94, PAY_LPCOST: 100, ATTACK: 110 };
   const SELECTS = new Set([10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22, 23, 24, 25, 26]);
@@ -23,10 +23,15 @@
   const inBattle = (ph) => ph >= 8 && ph <= 128;
   const QFLAGS = 1835795; // mesmos flags que o site usa (código, posição, nível, ATK, DEF, dono, status)
 
+  // O que cada jogador já viu do outro (só cartas que o jogo revelou pra ele). S.viu[eu] = o que eu vi dele.
+  // deck: Map código → cópias que ainda não apareceram desde que vi o deck (podem estar no deck, na mão ou baixadas)
+  // hand: cartas dele que eu sei que foram pra mão; unk: quantas da mão eu não conheço; nova: quantas saíram do deck pra mão desde que vi o deck; late: baixadas que entraram depois
+  function newView() { return { deck: null, deckTurn: 0, hand: [], unk: Infinity, hs: 0, fresh: 0, nova: 0, handTurn: -1, late: new Map(), picks: [], put: null }; }
+
   const S = {
     lib: null, data: null, pt: null, byCode: new Map(), duel: null,
     synchro: null, me: null, manualMe: false, pending: null, prompt: null, lastEvent: null,
-    turn: 0, chainLen: 0, chainCodes: [], turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], oppMem: new Map(),
+    turn: 0, chainLen: 0, chainCodes: [], turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), acts: [], state: null, over: null, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], oppMem: new Map(), viu: [newView(), newView()],
     mainMod: null, validator: null, idToPass: null,
   };
 
@@ -186,6 +191,11 @@
           const sp = r && r.action === 1 ? (pm.special_summons || [])[r.index] : null;
           S.synchro = sp && sp.location === LOC.EXTRA && S.state ? { code: sp.code, plan: synchroPlan(S.state, sp.code) } : null;
         }
+        // carta da mão dele que você mesmo escolheu, logo depois de ver a mão (Trap Dustshoot)
+        if (p && p.type === MSG.SEL_CARD && r && Array.isArray(r.indicies)) {
+          const V = S.viu[p.player], L = (p.msg || {}).selects || [];
+          if (V && V.handTurn === S.turn) V.picks = r.indicies.map((i) => L[i]).filter((x) => x && x.controller === 1 - p.player && x.location === LOC.HAND && V.hand.includes(Number(x.code))).map((x) => Number(x.code));
+        }
         if (p && p.player === S.me && p.type === MSG.SEL_BATTLE && r && r.action === 1) {
           const pm = p.msg || p;
           S.attacker = (pm.attacks || pm.attackable || [])[r.index] || null;
@@ -217,7 +227,7 @@
       const strongOther = (w <= -2 && player === S.me) || (w >= 2 && player !== S.me);
       if (!strongOther) return;
       S.manualMe = false; S.meConfirmed = false; S.me = null; S.meZ = 0; S.meStrong = [false, false];
-      if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; }
+      if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; S.rec.vistas = []; }
       S.oppSeen.clear(); S.oppMem.clear(); S.state = null; S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; S.prompt = null;
       S.meNote = 'O lado que você escolheu jogou sem nenhum clique seu, então não é o seu. Voltei pra detecção automática.';
     }
@@ -227,7 +237,7 @@
     if (want == null || !S.meStrong[want]) return; // cliques de leitura no turno dele nunca decidem sozinhos
     if (S.meConfirmed && want === S.me) return;
     if (S.meConfirmed && Math.abs(S.meZ) < 4) return; // pra trocar depois de confirmado precisa de muita prova
-    if (S.meConfirmed) { if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; } S.oppSeen.clear(); S.oppMem.clear(); } // registros do lado errado vão fora
+    if (S.meConfirmed) { if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; S.rec.vistas = []; } S.oppSeen.clear(); S.oppMem.clear(); } // registros do lado errado vão fora
     S.me = want; S.meConfirmed = true; S.meNote = null; S.meZ = want === 0 ? 2 : -2;
     S.lastAdviceFor = null; S.lastAdvice = null; S.lastAdviceState = null;
     S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null;
@@ -243,7 +253,7 @@
     try { clearTimeout(timer); } catch {}
     S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; locksMemo = null;
     Object.assign(S, { me: S.manualMe ? S.me : null, meConfirmed: false, meNote: null, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], borrowed: new Set(), chainLen: 0, chainCodes: [], pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null,
-      turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), oppMem: new Map(), acts: [], synchro: null, state: null, over: null });
+      turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), oppMem: new Map(), viu: [newView(), newView()], acts: [], synchro: null, state: null, over: null });
   }
 
   const opp = () => (S.me == null ? null : 1 - S.me);
@@ -281,7 +291,7 @@
     }
   }
   function startRec() {
-    S.rec = { id: Date.now(), inicio: new Date().toISOString(), versao: 2, eu: null, oponente: '', meuDeck: null, meuDeckCodes: null, eventos: [], decisoes: [], resultado: null };
+    S.rec = { id: Date.now(), inicio: new Date().toISOString(), versao: 2, eu: null, oponente: '', meuDeck: null, meuDeckCodes: null, eventos: [], vistas: [], decisoes: [], resultado: null };
   }
   function sanitizeItem(x) {
     if (!x || typeof x !== 'object') return null;
@@ -343,6 +353,7 @@
         myAct: S.myAct || null, lastEvent,
         attackedSeqs: [...(S.attackedSeqs || [])],
         attackCount: [...(S.attackCount || [])],
+        visto: (() => { const V = S.viu[S.me]; return { deck: V.deck ? [...V.deck] : null, deckTurn: V.deckTurn, hand: V.hand.slice(), late: [...V.late] }; })(),
         equips: (S.equips || []).map((e) => ({ eq: { controller: e.eq.controller, sequence: e.eq.sequence }, tg: { controller: e.tg.controller, sequence: e.tg.sequence } })),
       },
       state: { players },
@@ -469,8 +480,116 @@
     }
   }
 
+  // ---------- cartas dele que o jogo te mostrou (deck, mão, baixadas) ----------
+  // Nunca lê o código de um movimento escondido: quando ele baixa ou compra, só a contagem muda.
+  const takeOne = (list, code) => { const i = list.indexOf(code); if (i >= 0) list.splice(i, 1); return i >= 0; };
+  const poolTake = (V, code) => { const n = V.deck && V.deck.get(code); if (n > 1) V.deck.set(code, n - 1); else if (n) V.deck.delete(code); };
+  // carta que saiu da mão dele: só desconta do deck visto se ele comprou alguma depois
+  const poolTakeHand = (V, code) => { if (V.nova > 0 && V.deck && V.deck.has(code)) { poolTake(V, code); V.nova--; } };
+  const poolAdd = (V, code) => { if (V.deck && code) V.deck.set(code, (V.deck.get(code) || 0) + 1); };
+  // a baixada mostrou o que é: sai da lista de onde ela veio
+  function lateShown(V, key, code) {
+    const e = V.late.get(key);
+    if (!e || !code) return;
+    V.late.delete(key);
+    if (!(e.hand && takeOne(V.hand, code)) && e.deck) (e.top ? poolTake : poolTakeHand)(V, code);
+  }
+  function trackViews(m) {
+    const t = m.type;
+    for (const v of [0, 1]) {
+      const V = S.viu[v], o = 1 - v;
+      if (t === MSG.DRAW && m.player === o) { const n = (m.drawn || m.cards || []).length; V.hs += n; V.unk += n; V.nova += n; }
+      if ((t === MSG.CHAINING || t === MSG.FLIPSUMMONING || (t === MSG.POS_CHANGE && isUp(m.position))) && m.controller === o && onField(m.location)) lateShown(V, memKey(o, m.location, m.sequence), Number(m.code));
+      if (t !== MSG.MOVE) continue;
+      const from = m.from || {}, to = m.to || {}, code = Number(m.card);
+      const upTo = to.location === LOC.GRAVE || ((to.location === LOC.REMOVED || onField(to.location)) && isUp(to.position));
+      const upFrom = from.location === LOC.GRAVE || ((from.location === LOC.REMOVED || onField(from.location)) && isUp(from.position));
+      const kFrom = memKey(from.controller, from.location, from.sequence), kTo = memKey(to.controller, to.location, to.sequence);
+      let shown = upFrom || upTo ? code : 0; // só carta pública nas pontas do movimento
+      if (from.controller === o) {
+        if (from.location === LOC.HAND) {
+          V.hs = Math.max(0, V.hs - 1);
+          if (upTo) { if (!takeOne(V.hand, code)) { V.unk = Math.max(0, V.unk - 1); poolTakeHand(V, code); } }
+          else if (V.picks.length && !onField(to.location)) { shown = V.picks.shift(); takeOne(V.hand, shown); }
+          else if (onField(to.location)) {
+            const cand = [...new Set(V.hand.filter((c) => isMonster(card(c)) === (to.location === LOC.MZONE)))];
+            if (V.unk === 0 && cand.length === 1) { takeOne(V.hand, cand[0]); V.put = { key: kTo, code: cand[0], turn: S.turn }; } // só podia ser ela
+            else V.late.set(kTo, { deck: !!V.deck && V.nova > 0, hand: cand.length > 0 });
+          }
+        } else if (from.location === LOC.DECK) {
+          if (upTo) poolTake(V, code);
+          else if (to.location === LOC.HAND) { V.fresh++; V.nova++; }
+          else if (onField(to.location)) V.late.set(kTo, { deck: !!V.deck, hand: false, top: true });
+        } else if (onField(from.location)) {
+          const e = S.oppMem.get(kFrom);
+          if (!shown && e) shown = e.code;
+          if (shown) lateShown(V, kFrom, shown);
+          const was = V.late.get(kFrom);
+          V.late.delete(kFrom);
+          if (was && onField(to.location)) V.late.set(kTo, was);
+        }
+      }
+      if (to.controller === o && to.location === LOC.HAND && from.location !== LOC.HAND) {
+        V.hs++;
+        if (shown) V.hand.push(shown); else V.unk++;
+      }
+      if (to.controller === o && to.location === LOC.DECK && from.location !== LOC.DECK && shown) poolAdd(V, shown);
+    }
+  }
+  function confirmed(m) {
+    const v = m.player ?? S.me;
+    if (v == null) return;
+    const V = S.viu[v], o = 1 - v, by = new Map();
+    for (const c of m.cards || []) if (c && c.controller === o && c.code) { if (!by.has(c.location)) by.set(c.location, []); by.get(c.location).push(c); }
+    for (const [loc, list] of by) {
+      const codes = list.map((c) => Number(c.code));
+      let all = false;
+      if (loc === LOC.DECK) {
+        let size = Infinity;
+        try { size = big(S.lib.duelQueryField(S.duel)).players[o].deck_size; } catch { /* sem o tamanho, conta como parte do deck */ }
+        all = codes.length >= size;
+        if (all) {
+          V.nova = 0; V.deck = new Map(); V.deckTurn = S.turn;
+          for (const c of codes) poolAdd(V, c);
+          for (const e of V.late.values()) e.deck = false; // o que já estava baixado não veio deste deck
+        }
+      } else if (loc === LOC.HAND) {
+        all = codes.length >= V.hs;
+        if (all) { const old = V.hand.slice(); for (const c of codes) if (!takeOne(old, c)) poolTakeHand(V, c); V.hand = codes.slice(); V.unk = 0; for (const e of V.late.values()) e.hand = false; }
+        else {
+          // recém-buscadas entram como novas; as outras podem ser as que eu já conhecia
+          const isNew = codes.length <= V.fresh, left = V.hand.slice();
+          for (const c of codes) if (isNew || !takeOne(left, c)) { V.hand.push(c); V.unk = Math.max(0, V.unk - 1); poolTakeHand(V, c); }
+        }
+        V.fresh = 0; V.handTurn = S.turn;
+      } else if (onField(loc)) {
+        for (const c of list) {
+          const k = memKey(o, loc, c.sequence), e = S.oppMem.get(k);
+          lateShown(V, k, Number(c.code));
+          if (!e) S.oppMem.set(k, { code: Number(c.code), up: false, turn: S.turn - 1 });
+        }
+      }
+      if (!trusted() || v !== S.me) continue;
+      const cnt = {};
+      for (const c of codes) { const n = card(c).name; cnt[n] = (cnt[n] || 0) + 1; }
+      const where = loc === LOC.DECK ? (all ? 'o deck dele' : 'parte do deck dele') : loc === LOC.HAND ? (all ? 'a mão dele' : 'parte da mão dele') : loc === LOC.EXTRA ? 'o Deck Adicional dele' : 'carta dele';
+      pushLog(`você viu ${where} (${codes.length}): ${Object.entries(cnt).map(([n, q]) => (q > 1 ? `${q}× ${n}` : n)).join(', ')}`);
+      if (S.rec && (S.rec.vistas = S.rec.vistas || []).length < 100) S.rec.vistas.push({ turno: S.turn, onde: where, inteiro: all, cartas: cnt, codes: codes.slice() });
+    }
+  }
+  // o que eu sei dele agora, além do que está à vista
+  function known(st) {
+    const V = trusted() && S.viu[S.me], op = V && st && st.players[opp()];
+    if (!op) return { hand: [], deck: [], late: [] };
+    const late = [...V.late].map(([k, e]) => { const [, l, s] = k.split(':').map(Number); return { ...e, l, s, z: (l === LOC.MZONE ? op.monsters : op.spells)[s] }; }).filter((e) => e.z && !e.z.faceup && !e.z.known && (e.deck || e.hand));
+    const loose = late.some((e) => e.hand);
+    return { hand: op.handSize || loose ? V.hand.slice() : [], loose, deck: V.deck ? [...V.deck] : [], deckTurn: V.deckTurn, late };
+  }
+
   function onMessage(m) {
+    try { trackViews(m); } catch (e) { console.warn('[assistente]', e); }
     try { remember(m); } catch (e) { console.warn('[assistente]', e); }
+    for (const V of S.viu) if (V.put) { S.oppMem.set(V.put.key, { code: V.put.code, up: false, turn: V.put.turn }); V.put = null; }
     const t = m.type;
     if (SELECTS.has(t)) {
       if (t === MSG.SEL_IDLE) S.attacker = null;
@@ -589,7 +708,11 @@
         }
         break;
       }
+      case MSG.CONFIRM_DECKTOP: case MSG.CONFIRM_EXTRATOP: // o jogo mostra pros dois
+        for (const c of m.cards || []) seen(c.controller, c.code, 'revelou');
+        break;
       case MSG.CONFIRM_CARDS:
+        confirmed(m);
         if (trusted() && (m.player == null || m.player === S.me)) for (const c of m.cards || []) seen(c.controller, c.code, 'revelou');
         break;
       default:
@@ -1003,6 +1126,7 @@
     res.stats = { ...s0, dmg, lethal: dmg >= op.lp ? 1 : 0, killed: Math.min(s0.killed, sim.kills), soft: Math.max(0, (s0.soft || 0) - Math.max(...slots.map((x) => x.atk))) };
     return res;
   }
+  const NO_ATK = 'Não tem ataque bom neste turno: termine o turno sem atacar.';
   function planBattleRaw(st, attackers) {
     const me = st.players[S.me], op = st.players[opp()];
     const mons = me.monsters.filter(Boolean);
@@ -1068,7 +1192,7 @@
         if (again) { a.again.left = 0; pool.push({ ...a }); }
         dealt += dmg;
         killed++;
-        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}${t.faceup ? '' : ', virado, mas você já viu'})${bouncesSelf ? ': os dois voltam pra mão antes do cálculo de dano' : ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}${again ? ' e ataca de novo em seguida' : ''}.${!ak && th.burnBack ? ` Quando ele morre, você toma ${a.atk} de dano, o ATK de quem atacou.` : ''}`, { alvo: t.seq, seq: a.seq }));
+        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}${t.faceup ? '' : ', virado, mas você já viu'})${bouncesSelf ? ': os dois voltam pra mão antes do cálculo de dano' : ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}${again ? ' e ataca de novo em seguida' : ''}.${!ak && th.burnBack ? ` Quando ele morre, você toma ${a.atk} de dano, o ATK de quem atacou.` : ''}`, { alvo: t.seq, seq: a.seq, atk: a.atk, semBatalha: ak }));
       } else {
         // bônus da mão na Etapa de Dano (Kalut): vira a batalha?
         const boost = boosts.find((b) => pool.some((a) => (!b.arche || inArche(a.code, b.arche)) && a.atk + b.plus > need));
@@ -2659,7 +2783,7 @@
     if (wi > 0) next.unshift(next.splice(wi, 1)[0]);
     next.push(...equipSteps(st, best));
     const attacks = best.plan.some((x) => x.kind === 'atacar' || x.kind === 'letal');
-    next.push(step('depois', 0, attacks ? 'Depois vá pra Batalha:' : 'Não tem ataque bom neste turno: termine o turno sem atacar.'));
+    next.push(step('depois', 0, attacks ? 'Depois vá pra Batalha:' : NO_ATK));
     best.plan.slice(0, 5).forEach((x) => next.push(x));
     // não diz "ficou fora do plano" de uma carta que o próprio plano usa
     const usedCodes = new Set(next.filter((x) => x.kind !== 'info' && x.code).map((x) => x.code));
@@ -3352,7 +3476,7 @@
       const oppProjBest = proj.players[opp()].monsters.filter((m) => m && m.known && m.faceup).sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
       const plan = chosen && chosen.boost && !fieldBeater && oppProjBest ? [step('atacar', 0, `Ataque <b>${esc(card(oppProjBest.code).name)}</b> com o monstro turbinado.`)] : planBattle(proj, atk).filter((x) => x.kind !== 'aviso' || x.mem || /Não ataque/.test(x.html));
       const attacks = plan.some((x) => x.kind === 'atacar' || x.kind === 'letal');
-      out.push(step('depois', 0, attacks ? 'Depois vá pra Batalha:' : 'Não tem ataque bom neste turno: termine o turno sem atacar.'));
+      out.push(step('depois', 0, attacks ? 'Depois vá pra Batalha:' : NO_ATK));
       plan.slice(0, 5).forEach((x) => out.push(x));
     }
     if (!out.length) out.push(step('info', 0, 'Sem jogada óbvia. Proteja seu campo e passe.'));
@@ -3668,7 +3792,49 @@
   }
   function suggestions(st) {
     const base = safetyFilter(coherence(suggestionsCore(st), st), st, S.prompt);
-    return S.over != null ? base : [...oppActSteps(), ...base];
+    return S.over != null ? base : [...oppActSteps(), ...knownSteps(st, base)];
+  }
+  const listCards = (pairs) => pairs.map(([c, n]) => `${n > 1 ? `${n}× ` : ''}<b>${esc(card(c).name)}</b>`).join(', ');
+  const countCodes = (codes) => { const g = new Map(); for (const c of codes) g.set(c, (g.get(c) || 0) + 1); return [...g]; };
+  // no seu turno, junta às sugestões o que você já viu da mão e do deck dele
+  function knownSteps(st, items) {
+    const p = S.prompt;
+    if (!trusted() || S.turnPlayer !== S.me || !p || (p.type !== MSG.SEL_IDLE && p.type !== MSG.SEL_BATTLE)) return items;
+    const K = known(st), op = st.players[opp()];
+    if (!K.hand.length && !K.late.length) return items;
+    let out = items.slice();
+    const add = [];
+    for (const [code] of countCodes(K.hand)) {
+      const c = card(code), t = normText(c.textEn);
+      if (!handEffect(c) || !/damage step/i.test(t)) continue;
+      const fix = t.match(/gains? (\d+) ATK/i), eq = /gains? ATK equal to the ATK of the opponent'?s monster/i.test(t);
+      if (!fix && !eq) continue;
+      const arche = (t.match(/your "([^"]+)" monster/i) || [])[1], attr = (t.match(/when (?:a|an|your) (LIGHT|DARK|EARTH|WATER|FIRE|WIND|DIVINE) monster/i) || [])[1];
+      const who = op.monsters.filter((x) => x && x.known && x.faceup && x.atkPos && (!arche || inArche(x.code, arche)) && (!attr || attrName(x.code) === attr.toUpperCase()));
+      if (!who.length || !out.some((s) => s.kind === 'atacar' || s.kind === 'letal')) continue;
+      // ataque que essa carta vira contra você: não manda fazer
+      const bad = new Set(out.filter((x) => { const t = x.kind === 'atacar' && x.alvo != null && !x.use && !x.semBatalha && who.find((y) => y.seq === x.alvo); return t && (eq || x.atk <= t.atk + +fix[1]); }));
+      const names = [...new Set([...bad].map((x) => x.alvo))].map((q) => `<b>${esc(card(who.find((y) => y.seq === q).code).name)}</b>`);
+      add.push(step('aviso', code, `Você viu <b>${esc(c.name)}</b> na mão dele: na batalha ela dá ${eq ? 'o ATK do seu monstro' : `+${fix[1]} de ATK`} pro monstro dele. ${names.length ? `Não ataque ${names.join(' nem ')}: você perderia o seu monstro.` : 'Conte com isso antes de atacar.'}`));
+      if (bad.size) {
+        out = out.filter((x) => !bad.has(x) && x.kind !== 'letal' && !(x.kind === 'depois' && x.who)); // o campo dele não fica mais limpo
+        if (!out.some((x) => x.kind === 'atacar')) out = out.map((x) => (x.kind === 'depois' && /^Depois vá pra Batalha/.test(x.html) ? { ...x, html: NO_ATK } : x));
+      } else out = out.map((x) => (x.kind === 'letal' ? { ...x, kind: 'depois', html: `${x.html} Só fecha se ele não usar <b>${esc(c.name)}</b>.` } : x));
+    }
+    if (K.hand.length) add.push(step('info', 0, `${K.loose ? 'Na mão dele ou baixadas' : 'Na mão dele'}, você já viu: ${listCards(countCodes(K.hand))}.`));
+    const sets = K.late.filter((e) => e.l === LOC.SZONE);
+    const can = sets.length ? [...K.deck.filter(() => sets.some((e) => e.deck)), ...countCodes(sets.some((e) => e.hand) ? K.hand : [])].filter(([c]) => isTrap(card(c)) || (card(c).type & TYPE.QUICK)) : [];
+    if (can.length) {
+      const g = new Map();
+      for (const [c, n] of can) g.set(c, (g.get(c) || 0) + n);
+      // primeiro as que param ataque, depois as que mexem no campo
+      const w = (c) => (/declares an attack/i.test(card(c).textEn) ? 2 : /destroy|banish|negate/i.test(card(c).textEn) ? 1 : 0);
+      const top = [...g].sort((a, b) => w(b[0]) - w(a[0]) || b[1] - a[1]);
+      add.push(step(w(top[0][0]) ? 'aviso' : 'info', top[0][0], `${sets.length > 1 ? `${sets.length} baixadas dele entraram` : '1 baixada dele entrou'} depois que você viu as cartas. Pelo que você viu, pode ser: ${listCards(top.slice(0, 5))}${top.length > 5 ? ` e mais ${top.length - 5}` : ''}.`));
+    }
+    const i = out.findIndex((s) => s.kind === 'aviso');
+    out.splice(i < 0 ? out.length : i, 0, ...add);
+    return out;
   }
   function suggestionsCore(st) {
     if (!trusted()) return [...(S.meNote ? [step('aviso', 0, S.meNote)] : []), step('info', 0, 'Descobrindo qual lado é o seu (faça sua jogada ou escolha abaixo). Até lá não mostro nada da mão.')];
@@ -4165,7 +4331,7 @@
           S.oppMem.clear(); S.oppSeen.clear(); S.borrowed = new Set(); S.state = null; S.equips = [];
           S.attackCount.clear(); S.attackedSeqs.clear(); S.attacker = null; S.myAct = null;
           S.lastAdvice = S.lastAdviceFor = S.lastAdviceState = null;
-          if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; }
+          if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; S.rec.vistas = []; }
         }
         S.me = nextMe; S.manualMe = true; S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null; schedule();
       }
@@ -4261,6 +4427,12 @@
           html += '<h4>Seu campo</h4>' + (mine.map((x) => cardRow(x.code, x.atk != null ? `${x.atkPos ? 'ATK ' + x.atk : 'DEF ' + x.def}${x.faceup ? '' : ' · baixado'}` : (x.faceup ? '' : 'baixada'))).join('') || '<div class="empty">vazio</div>');
           const theirs = [...op.monsters, ...op.spells].filter(Boolean);
           html += '<h4>Campo do oponente</h4>' + (theirs.map((x) => (x.known ? cardRow(x.code, x.atk != null ? (x.atkPos ? 'ATK ' + x.atk : 'DEF ' + x.def) + (x.faceup ? '' : ' · virado, você já viu') : x.faceup ? '' : 'baixada, você já viu') : facedown('Carta virada pra baixo'))).join('') || '<div class="empty">vazio</div>');
+          const K = known(st);
+          if (K.hand.length) html += `<h4>${K.loose ? 'Na mão dele ou baixadas' : 'Na mão dele'} (você viu)</h4>` + countCodes(K.hand).map(([c, n]) => cardRow(c, n > 1 ? `${n} cópias` : '')).join('');
+          if (K.deck.length) {
+            const order = (c) => (isMonster(card(c)) ? 0 : isSpell(card(c)) ? 1 : 2);
+            html += `<h4>Deck dele (visto no turno ${K.deckTurn})</h4><div class="sub">O que ainda não apareceu desde então. Pode já estar na mão ou baixado.</div>` + K.deck.sort((a, b) => order(a[0]) - order(b[0]) || b[1] - a[1]).map(([c, n]) => cardRow(c, `${n}×`)).join('');
+          }
           html += '<div class="sub" style="margin-top:8px">Clique numa carta pra ler o efeito.</div>';
         }
       } else if (tab === 'par') {

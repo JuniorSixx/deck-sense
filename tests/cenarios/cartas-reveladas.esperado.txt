@@ -1,0 +1,55 @@
+vi o deck | mão: - | deck: 1x Black Whirlwind, 1x Blackwing - Shura the Blue Flame, 1x Dimensional Prison, 2x Blackwing - Kalut the Moon Shadow, 2x Icarus Attack | desconhecidas na mão: Infinity | baixadas novas: 0
+registro: o deck dele true {"Blackwing - Kalut the Moon Shadow":2,"Icarus Attack":2,"Dimensional Prison":1,"Blackwing - Shura the Blue Flame":1,"Black Whirlwind":1}
+T2 · você viu o deck dele (7): 2× Blackwing - Kalut the Moon Shadow, 2× Icarus Attack, Dimensional Prison, Blackwing - Shura the Blue Flame, Black Whirlwind
+baixou carta que já estava na mão: não veio desse deck | mão: - | deck: 1x Black Whirlwind, 1x Blackwing - Shura the Blue Flame, 1x Dimensional Prison, 2x Blackwing - Kalut the Moon Shadow, 2x Icarus Attack | desconhecidas na mão: Infinity | baixadas novas: 1
+ele comprou (não sei o quê) | mão: - | deck: 1x Black Whirlwind, 1x Blackwing - Shura the Blue Flame, 1x Dimensional Prison, 2x Blackwing - Kalut the Moon Shadow, 2x Icarus Attack | desconhecidas na mão: Infinity | baixadas novas: 1
+ele baixou uma | mão: - | deck: 1x Black Whirlwind, 1x Blackwing - Shura the Blue Flame, 1x Dimensional Prison, 2x Blackwing - Kalut the Moon Shadow, 2x Icarus Attack | desconhecidas na mão: Infinity | baixadas novas: 2
+
+### baixada que entrou depois: pode ser armadilha do deck visto
+depois | Depois vá pra Batalha:
+atacar | Mataza the Zapper ataca direto 2 vezes (1300 cada, 2600 no total).
+aviso | 1 baixada dele entrou depois que você viu as cartas. Pelo que você viu, pode ser: Dimensional Prison, 2× Icarus Attack.
+ela era a Prisão | mão: - | deck: 1x Black Whirlwind, 1x Blackwing - Shura the Blue Flame, 2x Blackwing - Kalut the Moon Shadow, 2x Icarus Attack | desconhecidas na mão: Infinity | baixadas novas: 1
+um Kalut caiu do deck pro cemitério | mão: - | deck: 1x Black Whirlwind, 1x Blackwing - Kalut the Moon Shadow, 1x Blackwing - Shura the Blue Flame, 2x Icarus Attack | desconhecidas na mão: Infinity | baixadas novas: 1
+e voltou pro deck | mão: - | deck: 1x Black Whirlwind, 1x Blackwing - Shura the Blue Flame, 2x Blackwing - Kalut the Moon Shadow, 2x Icarus Attack | desconhecidas na mão: Infinity | baixadas novas: 1
+
+vi a mão | mão: Blackwing - Kalut the Moon Shadow, Blackwing - Shura the Blue Flame, Dimensional Prison, Solemn Judgment | deck: - | desconhecidas na mão: 0 | baixadas novas: 0
+devolvi Shura pro deck | mão: Blackwing - Kalut the Moon Shadow, Dimensional Prison, Solemn Judgment | deck: - | desconhecidas na mão: 0 | baixadas novas: 0
+ele baixou uma: Prisão ou Julgamento, não dá pra saber | mão: Blackwing - Kalut the Moon Shadow, Dimensional Prison, Solemn Judgment | deck: - | desconhecidas na mão: 0 | baixadas novas: 1
+no campo: [[0,false,false,null]]
+
+### Kalut visto na mão dele
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+info | Na mão dele ou baixadas, você já viu: Blackwing - Kalut the Moon Shadow, Dimensional Prison, Solemn Judgment.
+aviso | 1 baixada dele entrou depois que você viu as cartas. Pelo que você viu, pode ser: Dimensional Prison, Solemn Judgment.
+aviso | Nenhum monstro seu passa Blackwing - Shura the Blue Flame (ATK 1800). Não ataque ele.
+
+### meu ataque passa, mas o Kalut dele vira a batalha
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Você viu Blackwing - Kalut the Moon Shadow na mão dele: na batalha ela dá +1400 de ATK pro monstro dele. Não ataque Blackwing - Shura the Blue Flame: você perderia o seu monstro.
+info | Na mão dele ou baixadas, você já viu: Blackwing - Kalut the Moon Shadow, Dimensional Prison, Solemn Judgment.
+aviso | 1 baixada dele entrou depois que você viu as cartas. Pelo que você viu, pode ser: Dimensional Prison, Solemn Judgment.
+
+### letal que depende de ele não usar o Kalut
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Você viu Blackwing - Kalut the Moon Shadow na mão dele: na batalha ela dá +1400 de ATK pro monstro dele. Não ataque Blackwing - Shura the Blue Flame: você perderia o seu monstro.
+info | Na mão dele ou baixadas, você já viu: Blackwing - Kalut the Moon Shadow, Dimensional Prison, Solemn Judgment.
+aviso | 1 baixada dele entrou depois que você viu as cartas. Pelo que você viu, pode ser: Dimensional Prison, Solemn Judgment.
+
+### na Batalha
+aviso | Você viu Blackwing - Kalut the Moon Shadow na mão dele: na batalha ela dá +1400 de ATK pro monstro dele. Não ataque Blackwing - Shura the Blue Flame: você perderia o seu monstro.
+info | Na mão dele ou baixadas, você já viu: Blackwing - Kalut the Moon Shadow, Dimensional Prison, Solemn Judgment.
+aviso | 1 baixada dele entrou depois que você viu as cartas. Pelo que você viu, pode ser: Dimensional Prison, Solemn Judgment.
+aviso | 1 carta(s) baixada(s) dele: ataque do menos valioso pro mais valioso.
+baixou outra | mão: Blackwing - Kalut the Moon Shadow, Dimensional Prison, Solemn Judgment | deck: - | desconhecidas na mão: 0 | baixadas novas: 2
+usou o Kalut | mão: Dimensional Prison, Solemn Judgment | deck: - | desconhecidas na mão: 0 | baixadas novas: 2
+
+só podia ser a Prisão: [[70342110,true,false,2]]
+
+buscou 2 Kalut | mão: Blackwing - Kalut the Moon Shadow, Blackwing - Kalut the Moon Shadow | deck: - | desconhecidas na mão: Infinity | baixadas novas: 0
+Shura voltou pra mão | mão: Blackwing - Kalut the Moon Shadow, Blackwing - Kalut the Moon Shadow, Blackwing - Shura the Blue Flame | deck: - | desconhecidas na mão: Infinity | baixadas novas: 0
+
+baixada revelada: [[70342110,true,false,1]]
+
+nada revelado pra mim | mão: - | deck: - | desconhecidas na mão: Infinity | baixadas novas: 1
+[[0,false,false,null]] 0 0

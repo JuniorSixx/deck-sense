@@ -11,7 +11,7 @@ Na pasta do repositório: `git pull` e depois clique em recarregar na extensão 
 Painel que aparece em cima do duelorigins.online com 4 abas:
 
 - **Jogada**: sugere o que fazer no momento: o que invocar, o que ativar, a ordem dos ataques, quando dá letal e quando usar armadilha (por exemplo, "ele declarou ataque com Mago Negro (2500), é a hora do Mirror Force").
-- **Cartas**: sua mão, seu campo e o campo do oponente, com o efeito em português (clique na carta).
+- **Cartas**: sua mão, seu campo e o campo do oponente, com o efeito em português (clique na carta). Quando o jogo te mostra o deck ou a mão dele, essas cartas ficam guardadas aqui, com a quantidade, e saem da lista quando aparecem no duelo.
 - **Partida**: LP, deck, mão e cemitério dos dois. Mostra também a chance de cada carta vir na sua próxima compra, as cartas que o oponente já mostrou e um aviso quando o deck dele estiver acabando.
 - **Deck**: lê os decks salvos no site e mostra a contagem, se o deck é válido no Edison e no GOAT, e a chance de cada carta vir na mão inicial.
 
