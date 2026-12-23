@@ -2706,11 +2706,13 @@
     return [`Não compensa agora: com o efeito só <b>${nm}</b> ataca (${best.boosted}) e causa ${best.r.dmg}; sem ele seus monstros causam ${base.dmg}.`, -1];
   }
 
-  // efeito tipo Kalut: ganha N de ATK na Etapa de Dano
+  // efeito tipo Kalut/Honest: ganha ATK fixo ou igual ao ATK do monstro dele na Etapa de Dano
   function damageStepPump(c, st) {
-    const m = (c.textEn || '').match(/gains? (\d+) ATK/i);
-    if (!m || !/damage step/i.test(c.textEn)) return null;
-    const plus = +m[1];
+    const t = c.textEn || '';
+    if (!/damage step/i.test(t)) return null;
+    const m = t.match(/gains? (\d+) ATK/i);
+    const eqOpp = /gains? ATK equal to the ATK of the opponent'?s monster/i.test(t);
+    if (!m && !eqOpp) return null;
     const ev = S.lastEvent;
     if (!ev || ev.kind !== 'attack' || ev.turn !== S.turn || !inBattle(S.phase)) return null;
     const me = st.players[S.me], op = st.players[opp()];
@@ -2718,10 +2720,15 @@
     const mine = myAtk ? me.monsters[ev.attacker.sequence] : (ev.target ? me.monsters[ev.target.sequence] : null);
     const theirs = myAtk ? (ev.target ? op.monsters[ev.target.sequence] : null) : op.monsters[ev.attacker.sequence];
     if (!mine || (myAtk && ev.attacker.code && mine.code !== ev.attacker.code)) return null;
+    const attrM = t.match(/when (?:a|an|your) (LIGHT|DARK|EARTH|WATER|FIRE|WIND|DIVINE) monster/i);
+    if (attrM && attrName(mine.code) !== attrM[1].toUpperCase()) return null;
     if (myAtk && !theirs) {
+      if (eqOpp) return null;
+      const plus = +m[1];
       return mine.atk + plus >= op.lp ? [`+${plus} deixa o ataque direto em ${mine.atk + plus}: <b>é letal</b>.`, 3] : [`Ataque direto: +${plus} dá ${plus} de dano a mais. Vale se você não precisa dela pra defender.`, 0];
     }
     if (!theirs || !theirs.known) return [`Não dá pra ver o monstro dele. Guarde se não tiver certeza.`, 0];
+    const plus = eqOpp ? (theirs.atk || 0) : +m[1];
     const need = theirs.atkPos ? theirs.atk : theirs.def;
     const nm = esc(card(theirs.code).name);
     if (mine.atk > need) return [`Seu monstro (${mine.atk}) já ganha de ${nm} (${need}). Guarde.`, -1];

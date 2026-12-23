@@ -1,0 +1,15 @@
+
+### Honest + Cyber (LIGHT 2100) vs Stardust (ATK 2500): usar (+2500 = 4600)
+ativar | Honest: Seu monstro tem 2100 e Stardust Dragon tem 2500: com +2500 vai pra 4600 e vence. Use.
+
+### Honest + Nova Summoner (LIGHT 1400) vs Stardust em DEF (ATK 2500 / DEF 2000): usa ATK (+2500)
+ativar | Honest: Seu monstro tem 1400 e Stardust Dragon tem 2000: com +2500 vai pra 3900 e vence. Use.
+
+### Honest + Nova Summoner (1400) vs parede 0 ATK / 2000 DEF: +0 nao passa, guardar
+info | Honest: Nem com +0 (1400) passa Parede 0/2000 (2000). Guarde.
+
+### Honest quando meu LIGHT ja vence (2100 > 1400): guardar
+info | Honest: Seu monstro (2100) já ganha de Nova Summoner (1400). Guarde.
+
+### Honest com monstro DARK (nao LIGHT): nao recomenda usar Honest
+info | Honest pode ser ativada, mas sem motivo forte agora. Normalmente é melhor esperar.
