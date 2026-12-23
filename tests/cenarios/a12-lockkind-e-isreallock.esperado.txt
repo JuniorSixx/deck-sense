@@ -1,0 +1,24 @@
+
+### SEL_CARD com Kotetsu, Ben Kei e Stardust: escolhe Stardust (nao falso lock)
+material | Escolha Stardust Dragon com Chaos Sorcerer: é a carta mais forte dele em campo.
+
+### SEL_CARD com Jinzo (2400) e Stardust (2500): Jinzo e trava real
+material | Escolha Jinzo com Chaos Sorcerer: é a trava dele em campo.
+
+### Macro Cosmos (pre-PSCT) reconhecida como trava e priorizada no MST
+ativar | Mystical Space Typhoon: Destrua Macro Cosmos: é ela que trava o seu jogo.
+aviso | Trava dele (Macro Cosmos): o que iria pro cemitério é banido (efeito de cemitério não funciona). Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon ataca direto (2100).
+
+### Messenger of Peace reconhecida como trava e priorizada no MST
+ativar | Mystical Space Typhoon: Destrua Messenger of Peace: é ela que trava o seu jogo.
+aviso | Trava dele (Messenger of Peace): só monstro com menos de 1500 de ATK ataca. Invoque um monstro pequeno pra atacar. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon ataca direto (2100).
+
+### Gravity Bind reconhecida como trava e priorizada no MST
+ativar | Mystical Space Typhoon: Destrua Gravity Bind: é ela que trava o seu jogo.
+aviso | Trava dele (Gravity Bind): só monstro de nível menor que 4 ataca. Invoque um monstro pequeno pra atacar. Prioridade: tirar essa carta (Tufão, Tempestade, remoção).
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon ataca direto (2100).

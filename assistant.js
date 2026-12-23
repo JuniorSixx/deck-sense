@@ -1487,7 +1487,7 @@
       mons = mons.filter((x) => x.m.faceup).sort((a, b) => (ri.fixed.dir === 'highest' ? (b.m[k] || 0) - (a.m[k] || 0) : (a.m[k] || 0) - (b.m[k] || 0))).slice(0, 1);
       if (!mons.length) return ['Ele não tem monstro virado pra cima. Guarde.', -1];
       const x = mons[0], myBest0 = Math.max(0, ...me.monsters.filter((m) => m && m.faceup).map((m) => m.atk || 0));
-      const good = x.m.atk > myBest0 || x.th.reflect || x.th.noBattle || Object.keys(lockKind(x.m.code)).length;
+      const good = x.m.atk > myBest0 || x.th.reflect || x.th.noBattle || isRealLock(lockKind(x.m.code));
       return [`Destrói <b>${esc(x.cc.name)}</b> (o de ${ri.fixed.dir === 'highest' ? 'maior' : 'menor'} ${ri.fixed.stat.toUpperCase()} dele, não tem escolha).${x.th.onDestroy ? ' Cuidado: destruir ele invoca outro.' : ''}`, good ? (x.th.onDestroy ? 2.1 : 2.7) : 1];
     }
     const fdMons = ri.onlyFD && !ri.onlyST ? op.monsters.filter((m) => m && !m.faceup).length : 0;
@@ -1496,7 +1496,7 @@
       return [`${KIND_PT[ri.kind].charAt(0).toUpperCase() + KIND_PT[ri.kind].slice(1)} o monstro virado pra baixo dele${fdMons > 1 ? ` (ele tem ${fdMons})` : ''}. Sem chance de efeito de virar.`, 2.2];
     }
     const myBest = Math.max(0, ...me.monsters.filter((m) => m && m.faceup).map((m) => m.atk || 0));
-    const score = (x) => (Object.keys(lockKind(x.m.code)).length ? 6000 : 0) + (x.th.reflect || x.th.noBattle ? 5000 : 0) + (x.m.atk > myBest ? 2000 : 0) + (x.m.atk || 0)
+    const score = (x) => (isRealLock(lockKind(x.m.code)) ? 6000 : 0) + (x.th.reflect || x.th.noBattle ? 5000 : 0) + (x.m.atk > myBest ? 2000 : 0) + (x.m.atk || 0)
       - (x.th.onDestroy && ri.kind === 'destroy' ? 3000 : 0) + (x.th.onDestroy && ri.kind !== 'destroy' ? 1500 : 0);
     const targets = ri.onlyST ? [] : mons.sort((a, b) => score(b) - score(a));
     const setST = op.spells.filter((x) => x && !x.faceup).length;
@@ -1962,7 +1962,7 @@
 
   // travas no campo (Mensageiro da Paz, Espadas, Gravidade, Jinzo, Macro Cosmo…), lidas do texto das cartas viradas pra cima
   function lockKind(code) {
-    const t = card(code).textEn || '';
+    const t = normText(card(code).textEn || '');
     const k = {};
     let m;
     if ((m = t.match(/monsters? with (\d+) or more ATK cannot (declare an )?attack/i))) k.atkCap = +m[1];
@@ -1975,6 +1975,7 @@
     if (/inflict \d+ damage|inflict damage to your opponent equal to \d/i.test(t) && /once per turn|each|standby/i.test(t)) k.burn = true;
     return k;
   }
+  const isRealLock = (k) => !!(k && (k.noAttack || k.atkCap != null || k.lvCap != null || k.trapLock || k.gyBanish || k.equipNoAtk));
   let locksMemo = null;
   function locks(st) {
     const sig = st.players.map((P) => [...P.monsters, ...P.spells].map((x) => (x && x.faceup && x.known ? `${x.code}:${x.atk || 0}:${x.level || 0}` : '-')).join(',')).join('|') + '#' + JSON.stringify(S.equips || []) + '#' + S.me;
@@ -1998,7 +1999,7 @@
         if (k.trapLock) { r.trapLock = true; r.trapSrc = r.trapSrc || f.code; }
         if (k.gyBanish) r.gyBanish = true;
         if (k.equipNoAtk && pl === opp() && f.z === 's') r.equipNoAtk++;
-        const restricts = k.noAttack || k.atkCap != null || k.lvCap != null || k.trapLock || k.gyBanish || k.equipNoAtk;
+        const restricts = isRealLock(k);
         if (pl === opp() && restricts) { r.src.push(f.code); r.oppTargets.push({ ...f, k }); }
       }
     }
@@ -2037,7 +2038,7 @@
       return 1300 + equipPlus(ei, cnt) - (ei.banishes ? 200 : 0);
     }
     if (isMonster(c)) {
-      let v = (c.atk < 0 ? 1800 : c.atk || 0) + (Object.keys(lockKind(c.code)).length ? 800 : 0);
+      let v = (c.atk < 0 ? 1800 : c.atk || 0) + (isRealLock(lockKind(c.code)) ? 800 : 0);
       if (c.level >= 7 && !/without tributing|special summon this card/i.test(t)) v -= 900; // difícil de pôr em campo
       if (/special summon this card .{0,40}(from your hand|from your graveyard)/i.test(t)) v += 300;
       return v;
@@ -2389,7 +2390,7 @@
         }
         if (!ri.onlyST) {
           const myBest = Math.max(0, ...meP.monsters.filter((m) => m && m.faceup).map((m) => m.atk || 0));
-          const score = (x) => (Object.keys(lockKind(x.m.code)).length ? 6000 : 0) + (x.th.reflect || x.th.noBattle ? 5000 : 0) + (x.m.atk > myBest ? 2000 : 0) + (x.m.atk || 0)
+          const score = (x) => (isRealLock(lockKind(x.m.code)) ? 6000 : 0) + (x.th.reflect || x.th.noBattle ? 5000 : 0) + (x.m.atk > myBest ? 2000 : 0) + (x.m.atk || 0)
             - (x.th.onDestroy && ri.kind === 'destroy' ? 3000 : 0) + (x.th.onDestroy && ri.kind !== 'destroy' ? 1500 : 0);
           const targets = opP.monsters.map((m, idx) => ({ m, idx })).filter((x) => x.m && x.m.known && (!ri.onlyFU || x.m.faceup))
             .map((x) => ({ ...x, th: threatInfo(x.m.code) })).sort((a, b) => score(b) - score(a));
@@ -3853,7 +3854,7 @@
         if (z && z.known && !z.faceup && x.location === LOC.SZONE) return { x, sc: atkStops(op).some((k) => k.code === z.code) ? 120 : 60, code: z.code, label: `<b>${esc(card(z.code).name)}</b> (baixada, você já viu)`, mem: true };
         if (!z || !z.known) return { x, sc: 100, label: 'carta baixada dele', dark: false };
         const cc = card(z.code);
-        const lk = Object.keys(lockKind(z.code)).length;
+        const lk = isRealLock(lockKind(z.code));
         const th = threatInfo(z.code);
         const isDark = darkBurn > 0 && isMonster(cc) && attrName(z.code) === 'DARK';
         const lethalDark = isDark && darkBurn >= op.lp;
