@@ -18,3 +18,4 @@ atacar | Machina Gearframe ataca direto (1800).
 atacar | Cyber Dragon ataca direto (2100).
 atacar | Jinzo ataca direto (2400).
 atacar | Machina Fortress ataca direto (2500).
+pior caso equips rapido (<150ms): true

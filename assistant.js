@@ -839,15 +839,12 @@
   function bestEquipPlay(proj, avail, risky) {
     const op = proj.players[opp()], P = proj.players[S.me];
     if (!avail.length) return null;
-    const fight = (pr) => {
-      const L = locks(pr);
-      return simBattle(pr.players[S.me].monsters.filter((m) => m && m.faceup && m.atkPos && !m.cantAttack && canAttackUnder(L, m)), op, true, L.trapLock ? [] : atkStops(op));
-    };
+    const L0 = locks(proj), stops0 = L0.trapLock ? [] : atkStops(op);
+    const fight = (pr) => simBattle(pr.players[S.me].monsters.filter((m) => m && m.faceup && m.atkPos && !m.cantAttack && canAttackUnder(L0, m)), op, true, stops0);
     const oppTop = Math.max(0, ...op.monsters.filter((m) => m && m.known && m.faceup).map((m) => m.atk || 0));
     const U = (r, n) => r.dmg + 800 * r.kills - n * (risky ? 1200 : 700);
     const base = fight(proj);
     if (base.dmg >= op.lp) return null;
-    const L0 = locks(proj);
     const tgs = P.monsters.filter((m) => m && m.faceup && m.atkPos && !m.cantAttack && !(L0.blockedSeq && L0.blockedSeq.has(m.seq)));
     const pool = avail.slice(0, 5);
     const room = freeST(P);
@@ -2470,6 +2467,17 @@
 
     let best = null;
     const bestWith = new Map();
+    const eqCache = new Map();
+    const atkSig = [...S.attackCount.entries()].sort().map(([k, v]) => `${k}=${v}`).join(',') + '#' + JSON.stringify(S.equips || []) + '#' + S.turn + ':' + S.me;
+    const equipSig = (pr, av, rk) => {
+      const MP = pr.players[S.me], OP = pr.players[opp()];
+      const mm = MP.monsters.map((m) => (m ? `${m.seq}:${m.code}:${m.atk || 0}:${m.def || 0}:${m.level || 0}:${m.faceup ? 1 : 0}:${m.atkPos ? 1 : 0}:${m.cantAttack ? 1 : 0}:${(m.eqs || []).join('.')}:${m.eqNow || 0}` : '')).join(',');
+      const ms = MP.spells.map((s) => (s ? `${s.seq ?? ''}:${s.code || 0}:${s.faceup ? 1 : 0}:${s.known ? 1 : 0}` : '')).join(',');
+      const om = OP.monsters.map((m) => (m ? `${m.seq}:${m.code || 0}:${m.atk || 0}:${m.def || 0}:${m.level || 0}:${m.faceup ? 1 : 0}:${m.atkPos ? 1 : 0}:${m.known ? 1 : 0}` : '')).join(',');
+      const os = OP.spells.map((s) => (s ? `${s.seq ?? ''}:${s.code || 0}:${s.faceup ? 1 : 0}:${s.known ? 1 : 0}:${s.mem ?? ''}` : '')).join(',');
+      const avs = av.slice(0, 5).map((e) => `${e.code}:${e.from}:${e.search ? 1 : 0}`).join(',');
+      return `${mm}|${ms}|${om}|${os}|${OP.lp}|${rk ? 1 : 0}|${avs}|${atkSig}`;
+    };
     for (const idxs of combos) {
       const comboSteps = idxs.map((i) => out[i]);
       if (fixedNS && comboSteps.some((s) => s.kind === 'invocar' || s.isNS)) continue;
@@ -2483,7 +2491,13 @@
       }
       const oppSet = proj.players[opp()].spells.filter(isSetST).length;
       const avail = anyEquip || proj.returned || comboSteps.some((s) => s.searchEquip) ? equipAvail(st, steps, proj) : [];
-      const eqp = bestEquipPlay(proj, avail, riskyBackrow && equipRisk(proj.players[opp()]));
+      let eqp = null;
+      if (avail.length) {
+        const rk = riskyBackrow && equipRisk(proj.players[opp()]);
+        const sig = equipSig(proj, avail, rk);
+        if (eqCache.has(sig)) eqp = eqCache.get(sig);
+        else { eqp = bestEquipPlay(proj, avail, rk); eqCache.set(sig, eqp); }
+      }
       if (eqp) proj = withEquips(proj, eqp.list, eqp.seq);
       // monstro fraco que só presta equipado não entra pelado em campo; buscar equipamento só se for usar
       if (comboSteps.some((s) => s.frail && !(eqp && eqp.mcode === s.frail))) continue;

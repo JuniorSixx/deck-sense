@@ -28,4 +28,16 @@ let pior=0;for(let k=0;k<5;k++){const t0=performance.now();window.__DA_SUG(S.sta
 console.log('pior caso rapido (<150ms):',pior<150);
 if(process.env.TEMPO)console.log('ms',Math.round(pior));
 show('pior caso');
+
+// Pior caso Warrior Aggro: 5 equipamentos distintos + 256 combinacoes + baixada conhecida
+const handEq=[40619825,99597615,61127349,83746708,56747793,5318639,97169186,42703248,69162969,87910978,19613556,84430950,2460565,73431236];
+S.state={players:[
+  {lp:8000,monsters:[mon(44508094,0),mon(70095154,1),mon(5556499,2),mon(77585513,3),mon(47480070,4)],spells:[{seq:0,faceup:false,known:true,code:98427577},{seq:1,faceup:false,known:false,code:0}],grave:[],removed:[]},
+  {lp:8000,monsters:[mon(84430950,0),mon(2460565,1),mon(28985331,2),mon(26202165,3,{atkPos:false}),null],spells:[null,null,null,null,null],grave:[],removed:[],hand:H(handEq),deck:[40619825,83746708],extra:[]}
+]};
+const actsEq=handEq.slice(0,11).map((c,i)=>mk(c,i,2)),sumsEq=handEq.slice(11).map((c,i)=>mk(c,11+i,2));
+S.prompt={type:11,player:1,summons:sumsEq,special_summons:[],pos_changes:[mk(26202165,3,4)],monster_sets:sumsEq,spell_sets:actsEq,activates:actsEq,to_bp:true};
+let piorEq=0;for(let k=0;k<5;k++){const t0=performance.now();window.__DA_SUG(S.state);piorEq=Math.max(piorEq,performance.now()-t0);}
+console.log('pior caso equips rapido (<150ms):',piorEq<150);
+if(process.env.TEMPO)console.log('ms_equips',Math.round(piorEq));
 process.exit(0);

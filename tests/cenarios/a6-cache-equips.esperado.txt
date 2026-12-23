@@ -1,0 +1,17 @@
+
+### Ben Kei + Axe em 3000 LP (2 ataques = letal)
+ativar | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 1500 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 3000 e ele tem 3000 LP.
+atacar | Armed Samurai - Ben Kei ataca direto 2 vezes (1500 cada, 3000 no total).
+
+### Ben Kei + Axe em 3000 LP com Scrap-Iron conhecida (nao e letal)
+ativar | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 1500 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+aviso | A baixada dele é Scrap-Iron Scarecrow, que você já viu: conte com 1 ataque parado. Descontando isso, sobra 1500 de dano.
+atacar | Armed Samurai - Ben Kei ataca direto 2 vezes (1500 cada, 3000 no total).
+
+### Ben Kei + Axe com 1 ataque ja feito
+ativar | Axe of Despair: equipe em Armed Samurai - Ben Kei (cada equipamento dá +1 ataque). Ele fica com 1500 de ATK e 2 ataques.
+depois | Depois vá pra Batalha:
+atacar | Armed Samurai - Ben Kei ataca direto (1500).
