@@ -1,0 +1,18 @@
+
+### Mirror Force conhecida vs 3 atacantes (3000 LP): nao ataca nem marca letal
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Atacar não dá dano agora: a baixada dele é Mirror Force, que você já viu, e ela para todos os seus ataques. Não gaste carta por este ataque.
+
+### Negate Attack conhecida vs 3 atacantes (3000 LP): nao ataca nem marca letal
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Atacar não dá dano agora: a baixada dele é Negate Attack, que você já viu, e ela para todos os seus ataques. Não gaste carta por este ataque.
+
+### Scrap-Iron conhecida + DAD + Sangan vs Cyber Dragon: pior caso 0 dano e 0 abates -> nao atacar
+depois | Não tem ataque bom neste turno: termine o turno sem atacar.
+aviso | Atacar não rende nada agora: a baixada dele é Scrap-Iron Scarecrow, que você já viu, e no pior caso você não destrói nenhum monstro nem causa dano.
+
+### Scrap-Iron conhecida + monstro virado desconhecido: ainda permite testar o virado
+depois | Depois vá pra Batalha:
+aviso | A baixada dele é Scrap-Iron Scarecrow, que você já viu: conte com 1 ataque parado. Comece pelo ataque mais fraco.
+atacar | Dark Armed Dragon (2800) ataca Cyber Dragon (ATK 2100) · 700 de dano.
+aviso | Não ataque o monstro virado com Sangan (1000): se for um de defesa alta (muitos têm 1800-2000), você toma o dano de volta e ainda mostra seu monstro.

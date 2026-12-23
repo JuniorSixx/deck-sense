@@ -797,12 +797,17 @@
   const isSetST = (x) => !!x && !x.faceup && !memSpent(x);
   function atkStops(P) {
     return P.spells.filter((x) => x && x.known && isSetST(x) && /(?:opponent'?s|a|an) monster declares an attack/i.test(normText(card(x.code).textEn || '')))
-      .map((x) => ({ code: x.code, all: !/negate (?:the|that) attack/i.test(card(x.code).textEn) }));
+      .map((x) => {
+        const t = normText(card(x.code).textEn || '');
+        const wipe = /destroy all .*attack position|end the battle phase/i.test(t);
+        return { code: x.code, all: wipe || !/negate (?:the|that) attack/i.test(t), wipe };
+      });
   }
   // baixada que pode tirar o monstro equipado (a que só nega ataque eu já desconto à parte)
   const equipRisk = (P) => { const soft = new Set(atkStops(P).filter((x) => !x.all).map((x) => x.code)); return P.spells.some((x) => isSetST(x) && !(x.known && soft.has(x.code))); };
   // conta com o pior caso: ele usa no ataque mais forte
   function dropStopped(pool, stops) {
+    if (stops.some((s) => s.wipe)) return [];
     let left = pool.slice();
     for (const s of stops) {
       const top = left.slice().sort((a, b) => b.atk - a.atk)[0];
@@ -932,11 +937,18 @@
     const which = op.spells.filter((x) => x && !x.faceup).length > stops.length ? 'Entre as baixadas dele tem' : stops.length > 1 ? 'As baixadas dele são' : 'A baixada dele é';
     if (!left.length) {
       const res = out.filter((s) => s.kind === 'aviso' && s.noAtk != null);
-      res.push(step('aviso', code, `Atacar não dá dano agora: ${which.charAt(0).toLowerCase() + which.slice(1)} ${nm}, que você já viu, e ela ${stops.some((x) => x.all) ? 'tira o seu atacante' : `nega ${slots.length > 1 ? 'os ataques que você tem' : 'o único ataque que você tem'}`}. Não gaste carta por este ataque.`, { noAtk: -1, mem: true }));
+      const wipe = stops.some((x) => x.wipe);
+      res.push(step('aviso', code, `Atacar não dá dano agora: ${which.charAt(0).toLowerCase() + which.slice(1)} ${nm}, que você já viu, e ela ${wipe ? 'para todos os seus ataques' : stops.some((x) => x.all) ? 'tira o seu atacante' : `nega ${slots.length > 1 ? 'os ataques que você tem' : 'o único ataque que você tem'}`}. Não gaste carta por este ataque.`, { noAtk: -1, mem: true }));
       res.stats = { lethal: 0, dmg: 0, killed: 0, soft: 0 };
       return res;
     }
     const sim = simBattle(list, op, false, stops, true);
+    if (!sim.dmg && !sim.kills && !op.monsters.some((m) => m && !m.known)) {
+      const res = out.filter((s) => s.kind === 'aviso' && s.noAtk != null);
+      res.push(step('aviso', code, `Atacar não rende nada agora: ${which.charAt(0).toLowerCase() + which.slice(1)} ${nm}, que você já viu, e no pior caso você não destrói nenhum monstro nem causa dano.`, { noAtk: -1, mem: true }));
+      res.stats = { lethal: 0, dmg: 0, killed: 0, soft: 0 };
+      return res;
+    }
     const s0 = out.stats || { lethal: 0, dmg: 0, killed: 0, soft: 0 };
     const dmg = Math.min(s0.dmg, sim.dmg);
     const plain = (h) => h.replace(/,? (?:e )?ele tem \d+ LP/, '');
@@ -2080,6 +2092,7 @@
   function simBattle(attackers, op, est, stops, inTurn) {
     const slots = attackSlots(attackers, inTurn);
     if (!stops || !stops.length) return simSlots(slots, op, est);
+    if (stops.some((s) => s.wipe)) return { dmg: 0, kills: 0 };
     // ele escolhe em qual ataque usar: vale o pior resultado pra mim. As demais paradas saem do mais forte
     const rest = dropStopped(slots, stops.slice(1)), s0 = stops[0], done = new Set();
     let worst = null;
