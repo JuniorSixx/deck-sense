@@ -1,0 +1,8 @@
+move_mzone_mzone_equip: [{"eq":{"controller":0,"sequence":0},"tg":{"controller":1,"sequence":2}}]
+move_mzone_mzone_borrowed: [ 2 ]
+move_mzone_grave_equip: 0
+swap_entre_jogadores_equips: [{"eq":{"controller":1,"sequence":0},"tg":{"controller":0,"sequence":2}},{"eq":{"controller":0,"sequence":1},"tg":{"controller":1,"sequence":0}}]
+swap_entre_jogadores_ataques: 0 0
+swap_entre_jogadores_borrowed: []
+swap_mesmo_jogador_borrowed: [ 3 ]
+swap_defensivo_ok: true

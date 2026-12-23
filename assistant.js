@@ -545,10 +545,47 @@
         if (from.location === LOC.MZONE && to.location === LOC.MZONE && S.me != null && from.controller === opp() && to.controller === S.me) (S.borrowed = S.borrowed || new Set()).add(to.sequence);
         if (S.borrowed && from.location === LOC.MZONE && from.controller === S.me && !(to.location === LOC.MZONE && to.controller === S.me)) S.borrowed.delete(from.sequence);
         if (from.location === LOC.MZONE) { const k = `${from.controller}:${from.sequence}`; S.attackedSeqs.delete(k); S.attackCount.delete(k); } // quem entrar nessa zona ainda não atacou
-        // equipamento ou monstro equipado saiu da zona: a ligação acaba
+        // equipamento ou monstro equipado saiu da zona (ou mudou de zona no MZONE)
         if (S.equips && S.equips.length && (from.location === LOC.MZONE || from.location === LOC.SZONE)) {
           const same = (x) => x && x.controller === from.controller && x.sequence === from.sequence;
-          S.equips = S.equips.filter((e) => !(from.location === LOC.SZONE ? same(e.eq) : same(e.tg)));
+          if (from.location === LOC.MZONE && to.location === LOC.MZONE && to.controller != null && to.sequence != null) {
+            for (const e of S.equips) if (same(e.tg)) e.tg = { ...e.tg, controller: to.controller, sequence: to.sequence };
+          } else {
+            S.equips = S.equips.filter((e) => !(from.location === LOC.SZONE ? same(e.eq) : same(e.tg)));
+          }
+        }
+        break;
+      }
+      case MSG.SWAP: {
+        const a = m.card1, b = m.card2;
+        if (!a || !b || a.controller == null || a.sequence == null || b.controller == null || b.sequence == null) break;
+        const same = (x, y) => x && x.controller === y.controller && x.sequence === y.sequence;
+        if (S.equips && S.equips.length) {
+          for (const e of S.equips) {
+            if (a.location === LOC.MZONE && b.location === LOC.MZONE) {
+              if (same(e.tg, a)) e.tg = { ...e.tg, controller: b.controller, sequence: b.sequence };
+              else if (same(e.tg, b)) e.tg = { ...e.tg, controller: a.controller, sequence: a.sequence };
+            }
+            if (a.location === LOC.SZONE && b.location === LOC.SZONE) {
+              if (same(e.eq, a)) e.eq = { ...e.eq, controller: b.controller, sequence: b.sequence };
+              else if (same(e.eq, b)) e.eq = { ...e.eq, controller: a.controller, sequence: a.sequence };
+            }
+          }
+        }
+        for (const x of [a, b]) if (x.location === LOC.MZONE) {
+          const k = `${x.controller}:${x.sequence}`;
+          S.attackedSeqs.delete(k); S.attackCount.delete(k);
+        }
+        if (a.location === LOC.MZONE && b.location === LOC.MZONE && S.me != null) {
+          S.borrowed = S.borrowed || new Set();
+          if (a.controller !== b.controller) {
+            const mineSeq = a.controller === S.me ? a.sequence : b.controller === S.me ? b.sequence : null;
+            if (mineSeq != null) S.borrowed.delete(mineSeq);
+          } else if (a.controller === S.me) {
+            const hadA = S.borrowed.has(a.sequence), hadB = S.borrowed.has(b.sequence);
+            if (hadA) S.borrowed.add(b.sequence); else S.borrowed.delete(b.sequence);
+            if (hadB) S.borrowed.add(a.sequence); else S.borrowed.delete(a.sequence);
+          }
         }
         break;
       }
