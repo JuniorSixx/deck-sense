@@ -18,3 +18,15 @@ letal | Ataque direto soma 6300 e ele tem 6000 LP.
 atacar | Armageddon Knight ataca direto (1400).
 atacar | Jinzo ataca direto (2400).
 atacar | Machina Fortress ataca direto (2500).
+
+### Texto atual da Fortress, sem outra Maquina: nao manda descartar Armageddon nem DAD
+especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descartar monstros que somem nível 8.
+invocar | Armageddon Knight (1400).
+depois | Depois vá pra Batalha:
+atacar | Armageddon Knight ataca direto (1400).
+atacar | Machina Fortress ataca direto (2500).
+
+### Texto atual da Fortress, com Jinzo e Gearframe: descarta os dois
+especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descarte Jinzo + Machina Gearframe (somam nível 10).
+depois | Depois vá pra Batalha:
+atacar | Machina Fortress ataca direto (2500).

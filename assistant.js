@@ -752,9 +752,16 @@
   }
 
   // monstro que tira o alvo no começo da Etapa de Dano, sem olhar ATK (Catastor, Grand Mole)
-  const autoKill = (code, t) => {
+  const _autoKill = new Map();
+  const autoKillText = (code) => {
+    if (_autoKill.has(code)) return _autoKill.get(code);
     const m = (card(code).textEn || '').match(/at the start of the damage step, if this card battles (?:a|an) (face-up )?(?:non-(\w+) )?(?:opponent's )?monster:? (?:you can )?(destroy that monster|return both)/i);
-    if (!m || !t) return null;
+    if (S.byCode.size) _autoKill.set(code, m);
+    return m;
+  };
+  const autoKill = (code, t) => {
+    const m = t && autoKillText(code);
+    if (!m) return null;
     if (m[1] && !t.faceup) return null;
     if (m[2] && attrName(t.code) === m[2].toUpperCase()) return null;
     return /return both/i.test(m[3]) ? 'bounce' : 'destroy';
@@ -2052,6 +2059,12 @@
     return 1500;
   }
   // monta o descarte mais barato da mão que soma pelo menos `need` de nível (ou só `count` cartas)
+  // "descarte monstros [Máquina] que somem nível N" (Machina Fortress), no texto novo e no antigo
+  function levelDiscard(c) {
+    const m = normText(c.textEn || '').match(/discard(?:ing)? (?:([\w-]+?)(?:-type)? )?monster(?:\(s\)|s)? (?:with a |whose )?total levels? (?:of |equals? )?(\d+) or more/i);
+    return m ? { need: +m[2], race: m[1] ? m[1].toLowerCase() : '' } : { need: 0, race: '' };
+  }
+  const raceFilter = (race) => (race ? (x) => raceName(x.c.code).toLowerCase() === race : null);
   function cheapDiscard(st, need, count, exclude, allowSeq, filter) {
     const hand = (st.players[S.me].hand || []).map((h, i) => ({ i, c: card(h.code), lv: h.level || card(h.code).level || 0 })).filter((x) => !(Array.isArray(exclude) ? exclude.includes(x.c.code) : x.c.code === exclude) && (!allowSeq || allowSeq.includes(x.i)) && (!filter || filter(x)));
     const me0 = st.players[S.me];
@@ -2138,7 +2151,7 @@
   // simula a batalha: atacantes [{atk, code}] contra o campo público dele
   // est: supõe DEF 1800 nos virados dele (só pra decidir equipamento)
   function simBattle(attackers, op, est, stops, inTurn) {
-    const slots = attackSlots(attackers, inTurn);
+    const slots = attackSlots(attackers.map((a) => ({ code: a.code, atk: a.atk, seq: a.seq, eqs: a.eqs })), inTurn); // só o que a conta usa: roda milhares de vezes
     if (!stops || !stops.length) return simSlots(slots, op, est);
     if (stops.some((s) => s.wipe)) return { dmg: 0, kills: 0 };
     // ele escolhe em qual ataque usar: vale o pior resultado pra mim. As demais paradas saem do mais forte
@@ -2154,14 +2167,14 @@
     return worst || { dmg: 0, kills: 0 };
   }
   function simSlots(slots, op, est) {
-    const pool = slots.map((a) => ({ ...a, again: { ...a.again } })).sort((a, b) => a.atk - b.atk);
+    const pool = slots.map((a) => ({ code: a.code, atk: a.atk, seq: a.seq, pierce: a.pierce, again: { left: a.again.left } })).sort((a, b) => a.atk - b.atk);
     const targets = op.monsters.filter(Boolean);
     let dmg = 0, kills = 0, cleared = true, sinkKilled = false;
-    const sink = sinkOf(targets);
+    const sink = sinkOf(targets), anyAK = pool.some((a) => autoKillText(a.code));
     for (const t of targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def))) {
       const th = threatInfo(t.code);
       let akIdx = -1;
-      pool.forEach((a, j) => { if (autoKill(a.code, t) && (akIdx < 0 || a.atk < pool[akIdx].atk)) akIdx = j; });
+      if (anyAK) pool.forEach((a, j) => { if (autoKill(a.code, t) && (akIdx < 0 || a.atk < pool[akIdx].atk)) akIdx = j; });
       if (akIdx < 0 && (th.reflect || th.noBattle)) { cleared = false; continue; }
       const need = t.atkPos ? t.atk : t.def;
       const i = akIdx >= 0 ? akIdx : pickAttacker(pool, t, need);
@@ -2983,7 +2996,7 @@
       const dm = (c.textEn || '').match(/discard (?:monsters? with a total level of|(\d+) monsters?)? ?(\d+)? ?(?:or more)?/i);
       let cost = '';
       const costUse = s.location === LOC.HAND ? [use(c.code, 'especial', 'hand')] : [];
-      const lvNeed = +(((c.textEn || '').match(/total level of (\d+) or more/i) || [])[1] || 0);
+      const { need: lvNeed, race: lvRace } = levelDiscard(c);
       let synNext = '';
       const dg = !lvNeed && s.location === LOC.HAND && ((c.textEn || '').match(/by discarding (?:1|one) (?:level (\d+) or higher )?(?:(earth|water|fire|wind|light|dark) )?[\w-]*\s?monster/i)
         || (c.textEn || '').match(/by sending (?:1|one) ()()monster from your hand to the (?:gy|graveyard)/i));
@@ -3019,7 +3032,7 @@
       }
       if (lvNeed) {
         const keepNS = hand.filter((h) => dumpAttr(h.c)).map((h) => h.code);
-        const d = cheapDiscard(st, lvNeed, 0, [s.location === LOC.HAND ? c.code : 0, ...keepNS]) || cheapDiscard(st, lvNeed, 0, s.location === LOC.HAND ? c.code : 0);
+        const d = cheapDiscard(st, lvNeed, 0, [s.location === LOC.HAND ? c.code : 0, ...keepNS], null, raceFilter(lvRace)) || cheapDiscard(st, lvNeed, 0, s.location === LOC.HAND ? c.code : 0, null, raceFilter(lvRace));
         cost = d ? ` Custo: descarte <b>${d.set.map((x) => esc(x.c.name)).join(' + ')}</b> (somam nível ${d.set.reduce((a, x) => a + x.lv, 0)}).` : ' Custo: descartar monstros que somem nível ' + lvNeed + '.';
         if (d) { spent.push(...d.set.map((x) => x.c.code)); costUse.push(...d.set.map((x) => use(x.c.code, 'descarte', 'hand'))); }
       }
@@ -3198,10 +3211,8 @@
       const deckC = (me.deck || []).map(card);
       for (const sp of (p.special_summons || []).filter((x) => x.location === LOC.HAND)) {
         const F = card(sp.code);
-        const needM = (F.textEn || '').match(/discard(?:ing)? (?:([\w-]+?)(?:-type)? )?monster(?:\(s\)|s)? (?:with a |whose )?total levels? (?:of |equal )?(\d+) or more/i);
-        const need = +(needM && needM[2] || 0);
+        const { need, race: textRace } = levelDiscard(F);
         if (!need) continue;
-        const textRace = needM && needM[1] ? needM[1].toLowerCase() : '';
         for (const a of sums.filter((x) => !x.trib.length && dumpAttr(x.c))) {
           const R = deckC.find((r) => reviveTarget(r) && attrName(r.code) === dumpAttr(a.c).toUpperCase());
           if (!R) continue;
@@ -3210,7 +3221,7 @@
           const needRace = textRace || (raceName(F.code) && raceName(F.code) === raceName(J.code) ? raceName(F.code).toLowerCase() : '');
           if (needRace && raceName(J.code).toLowerCase() !== needRace) continue;
           const lv = J.level || J.c.level;
-          const extraD = lv >= need ? null : cheapDiscard(st, need - lv, 0, [F.code, a.c.code, J.code], null, needRace ? (x) => raceName(x.c.code).toLowerCase() === needRace : null);
+          const extraD = lv >= need ? null : cheapDiscard(st, need - lv, 0, [F.code, a.c.code, J.code], null, raceFilter(needRace));
           if (lv < need && !extraD) continue;
           const dmg = (F.atk || 0) + (J.atk ?? J.c.atk) + a.atk;
           const lethal = !oppAny && dmg >= op.lp;

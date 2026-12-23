@@ -50,4 +50,12 @@ S.state = {
 };
 S.prompt = { type: 11, player: 1, summons: [mk(ARMA, 2), mk(GEAR, 3)], special_summons: [mk(FORTRESS, 0)], pos_changes: [], monster_sets: [], spell_sets: [], activates: [], to_bp: true };
 show('Com Maquina extra na mao (Gearframe): descarta Jinzo + Gearframe');
+// 3) texto atual da carta ("Machine monster(s) whose total Levels equal 8 or more"): custo comum tambem so aceita Maquina
+const NOVA = 99990001; // mesma carta com o texto atual (o texto fica em cache por codigo)
+S.byCode.set(NOVA, { ...C(FORTRESS), id: String(NOVA), desc: 'You can discard Machine monster(s) whose total Levels equal 8 or more, then Special Summon this card (from your hand or GY).' });
+S.state.players[1].hand = H([NOVA, DAD, ARMA, ARMA]);
+S.prompt.special_summons = [mk(NOVA, 0)]; S.prompt.summons = [mk(ARMA, 2)];
+show('Texto atual da Fortress, sem outra Maquina: nao manda descartar Armageddon nem DAD');
+S.state.players[1].hand = H([NOVA, JINZO, GEAR, DAD]); S.prompt.summons = [mk(GEAR, 2)];
+show('Texto atual da Fortress, com Jinzo e Gearframe: descarta os dois');
 process.exit(0);
