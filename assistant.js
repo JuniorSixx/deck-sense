@@ -1274,9 +1274,15 @@
       return [`Destrói ${oppST} carta(s) dele${hitsMine && mine ? ` (e ${mine} sua(s))` : ''}. Ative <b>antes</b> de baixar suas armadilhas.`, 3];
     }
     if (textHas(c, /destroy 1 spell (or|and) trap|destroy 1 spell\/trap|spell\/trap (card )?on the field; destroy/i)) {
+      const onlyFU = /face-up spell\/trap|face-up spell (?:or|and) trap/i.test(normText(c.textEn || ''));
       const L = locks(st);
       const lockSt = L.oppTargets.filter((x) => x.z === 's');
       if (lockSt.length) return [`Destrua <b>${esc(card(lockSt[0].code).name)}</b>: é ela que trava o seu jogo.`, 2.8];
+      if (onlyFU) {
+        const up = op.spells.find((x) => x && x.faceup && x.known);
+        if (!op.spells.some((x) => x && x.faceup)) return ['Ele não tem magia/armadilha virada pra cima. Guarde.', -1];
+        return [up ? `Destrua <b>${esc(card(up.code).name)}</b> (virada pra cima dele).` : 'Destrua a magia/armadilha virada pra cima dele.', 2];
+      }
       if (!oppST) return ['Ele não tem carta baixada. Baixe e guarde.', -1];
       const stop = L.trapLock ? null : atkStops(op)[0];
       if (stop && me.monsters.some((m) => m && m.faceup && m.atkPos) && bpLeft()) return [`Destrua <b>${esc(card(stop.code).name)}</b>, a baixada que você já viu, <b>antes</b> de atacar.`, 2];
@@ -1376,31 +1382,43 @@
   }
   // carta minha que tira carta dele: como, quantas, custo
   function removalInfo(c) {
-    const t = c.textEn || '';
+    const t = normText(c.textEn || '').replace(/\r?\n/g, ' ');
     // sem alvo: "destroy the 1 face-up monster your opponent controls that has the highest DEF"
     const fx = t.match(/destroy the 1 face-up monster your opponent controls (?:that has|with) the (highest|lowest) (atk|def)/i);
     if (fx) return { kind: 'destroy', n: 1, onlyMon: true, onlyFU: true, fixed: { dir: fx[1].toLowerCase(), stat: fx[2].toLowerCase() }, cost: '' };
-    if (!/(destroy|banish|remove from play|return .{0,40}to the (owner'?s? )?hand|take control|send (?:that|the) target to the (?:gy|graveyard))/i.test(t)) return null;
-    if (/destroy all|this card|your opponent's monster declares an attack|when (a|your) monster/i.test(t) && !/target/i.test(t)) return null; // em massa / gatilho de ataque já têm regra
-    if (!/target|select|return up to|that many/i.test(t)) return null;
-    // alvo só seu (monstro que você controla, carta no seu cemitério/mão): não é remoção
-    const tcl = (t.match(/(?:target(?:ing)?|select) (?:\d|one|two|up to)[^;.]*/gi) || []);
-    if (tcl.length && tcl.every((x) => /you control|in your (?:gy|graveyard|hand)|from your (?:gy|graveyard|hand)/i.test(x) && !/opponent|on the field|either/i.test(x.replace(/you control/i, '')))) return null;
-    // remoção que só dispara quando ESTA carta é destruída/alvejada (Fortaleza Autômata) não é ativável na hora
-    const remSent = t.split(/(?<=\.)\s+/).filter((s) => /(destroy|banish|return .{0,40}hand|take control)/i.test(s) && /target/i.test(s));
-    if (remSent.length && remSent.every((s) => /^(if|when) this (face-up )?card (is destroyed|is sent|is targeted|leaves)|^when a card or effect .{0,40}targets this/i.test(s.trim()))) return null;
-    const eff = t.split(/;|, then /i).slice(-1)[0] || t;
-    const kind = /take control/i.test(eff) ? 'control' : /return .{0,40}hand/i.test(eff) ? 'bounce' : /banish|remove from play/i.test(eff) ? 'banish' : /send (?:that|the) target to the (?:gy|graveyard)/i.test(eff) ? 'grave' : 'destroy';
-    const nm = t.match(/(?:target|select) (?:up to )?(\d+|one|two)/i);
-    const n = /that many|any number/i.test(t) ? 'n' : +String(nm ? nm[1] : '1').toLowerCase().replace('one', '1').replace('two', '2') || 1;
-    const onlyMon = /target \d? ?(face-up )?monsters?/i.test(t) && !/cards?/i.test((t.match(/target[^;.]*/i) || [''])[0]);
-    const tc = (t.match(/(?:target|select)[^;.]*/i) || [''])[0];
-    const onlyST = /spell\/trap|spell or trap/i.test(tc);
-    const onlyFD = /face-down/i.test(tc); // Nobres: só carta virada pra baixo
-    const onlyFU = /face-up/i.test(tc);
-    const selfCost = (t.match(/this card loses (\d+) atk/i) || [])[1];
-    const cost = (t.match(/^(tribute 1 [^,;]+? monster)/i) || [])[1] || (/discard/i.test(t) ? 'discard' : '');
-    return { kind, n, onlyMon: onlyMon || (onlyFD && /monster/i.test(tc) && !/spell|trap/i.test(tc)), onlyST: onlyST || (onlyFD && /spell|trap/i.test(tc) && !/monster/i.test(tc)), onlyFD, onlyFU, selfCost, cost };
+    const sents = t.split(/(?<=\.)\s+/).map((s) => s.trim()).filter(Boolean);
+    const REM_RE = /(destroy (?:that|those|it|them|1 |the )|banish (?:that|those|it|them|1 )|return (?:that|those|it|them) .{0,25}to the (?:owner'?s? )?hand|take control|send (?:that|the|those) (?:target|targets|card|cards|monster|monsters) to the gy)/i;
+    const blocks = [];
+    for (let i = 0; i < sents.length; i++) {
+      const s = sents[i];
+      if (/\b(?:target|select)\b/i.test(s) && !REM_RE.test(s) && sents[i + 1] && /^(?:destroy|banish|return|take control|send)\b/i.test(sents[i + 1])) {
+        blocks.push(`${s} ${sents[i + 1]}`);
+        i++;
+      } else blocks.push(s);
+    }
+    for (const seg of blocks) {
+      if (!/(?:\b(?:target|select)\s+(?:up to\s+)?(?:\d+|one|two|the same number|any number|the attacking|that attacking)|select,\s*destroy)/i.test(seg)) continue;
+      const eff = seg.includes(';') ? seg.slice(seg.indexOf(';') + 1) : seg;
+      if (!REM_RE.test(eff) || /negate the activation/i.test(eff)) continue;
+      // remoção que só dispara quando ESTA carta é destruída/alvejada (Fortaleza Autômata) não é ativável na hora
+      if (/^(?:if|when) this (?:face-up )?card (?:is destroyed|is sent|is targeted|leaves)|^when a card or effect .{0,40}targets this/i.test(seg)) continue;
+      const tc = (seg.match(/\b(?:target|select)[^;.]*/i) || [''])[0];
+      // alvo só no cemitério/mão/banido (D.D. Crow, 2º efeito do Night Assailant): não é remoção de campo
+      if (/(?:in|from) (?:your|your opponent'?s|either player'?s|either|a|the) (?:gy|hand)|\bbanished\b/i.test(tc) && !/on the field|opponent controls/i.test(tc)) continue;
+      // alvo só seu (monstro que você controla): não é remoção
+      if (/you control/i.test(tc) && !/opponent|on the field|either/i.test(tc.replace(/you control/i, ''))) continue;
+      const kind = /take control/i.test(eff) ? 'control' : /return .{0,40}hand/i.test(eff) ? 'bounce' : /\bbanish\b/i.test(eff) ? 'banish' : /send (?:that|the|those) (?:target|targets|card|cards|monster|monsters) to the gy/i.test(eff) ? 'grave' : 'destroy';
+      const nm = seg.match(/\b(?:target|select) (?:up to )?(\d+|one|two)/i);
+      const n = /that many|any number|the same number/i.test(seg) ? 'n' : +String(nm ? nm[1] : '1').toLowerCase().replace('one', '1').replace('two', '2') || 1;
+      const onlyMon = /\b(?:target|select) (?:up to )?\d* ?(?:face-up |face-down |set )?monsters?/i.test(tc) && !/\bcards?\b/i.test(tc);
+      const onlyST = /spell\/trap|spell (?:or|and) trap/i.test(tc);
+      const onlyFD = /face-down|\bset\s+(?:card|monster|spell|trap)/i.test(tc); // Nobres / Destructotron: só carta virada pra baixo
+      const onlyFU = /face-up/i.test(tc);
+      const selfCost = (seg.match(/this card loses (\d+) atk/i) || [])[1];
+      const cost = (seg.match(/^(tribute 1 [^,;]+? monster)/i) || [])[1] || (/\bdiscard\b/i.test(seg) ? 'discard' : '');
+      return { kind, n, onlyMon: onlyMon || (onlyFD && /monster/i.test(tc) && !/spell|trap/i.test(tc)), onlyST: onlyST || (onlyFD && /spell|trap/i.test(tc) && !/monster/i.test(tc)), onlyFD, onlyFU, selfCost, cost };
+    }
+    return null;
   }
   const KIND_PT = { destroy: 'destrói', banish: 'bane', bounce: 'devolve pra mão', control: 'rouba', grave: 'manda pro cemitério' };
   function removalAdvice(c, st, ctx) {
@@ -1426,8 +1444,14 @@
       - (x.th.onDestroy && ri.kind === 'destroy' ? 3000 : 0) + (x.th.onDestroy && ri.kind !== 'destroy' ? 1500 : 0);
     const targets = ri.onlyST ? [] : mons.sort((a, b) => score(b) - score(a));
     const setST = op.spells.filter((x) => x && !x.faceup).length;
-    if (!targets.length && !(setST && !ri.onlyMon)) return [ri.onlyFD ? 'Ele não tem carta baixada. Guarde.' : 'Sem alvo bom dele agora. Guarde.', -1];
+    const upST = op.spells.filter((x) => x && x.faceup).length;
+    const stAvail = ri.onlyFU ? upST : ri.onlyFD ? setST : setST + upST;
+    if (!targets.length && !(stAvail && !ri.onlyMon)) return [ri.onlyFD ? 'Ele não tem carta baixada. Guarde.' : ri.onlyFU && ri.onlyST ? 'Ele não tem magia/armadilha virada pra cima. Guarde.' : 'Sem alvo bom dele agora. Guarde.', -1];
     if (ri.onlyST && ri.onlyFD) return [`${KIND_PT[ri.kind].charAt(0).toUpperCase() + KIND_PT[ri.kind].slice(1)} uma carta baixada dele${setST > 1 ? ` (a baixada há mais tempo costuma ser armadilha pronta)` : ''}.`, setST ? 2.2 : -1];
+    if (ri.onlyST && ri.onlyFU) {
+      const up = op.spells.find((x) => x && x.faceup && x.known);
+      return [up ? `${KIND_PT[ri.kind].charAt(0).toUpperCase() + KIND_PT[ri.kind].slice(1)} <b>${esc(card(up.code).name)}</b> (virada pra cima dele).` : `${KIND_PT[ri.kind].charAt(0).toUpperCase() + KIND_PT[ri.kind].slice(1)} uma magia/armadilha virada pra cima dele.`, upST ? 2 : -1];
+    }
     const many = ri.n === 'n' ? Math.min(op.monsters.filter(Boolean).length + setST, (me.handSize || (me.hand || []).length)) : ri.n;
     const picks = targets.slice(0, many).map((x) => `<b>${esc(x.cc.name)}</b>${x.th.reflect || x.th.noBattle ? ' (não dá pra tirar em batalha)' : ''}`);
     if (picks.length < many && setST && !ri.onlyMon) picks.push('uma carta baixada dele');
@@ -2218,8 +2242,9 @@
       }
       // destruir 1 magia/armadilha
       if (/destroy 1 spell (or|and) trap|destroy 1 spell\/trap|spell\/trap (card )?on the field; destroy/i.test(t)) {
+        const onlyFU = /face-up spell\/trap|face-up spell (?:or|and) trap/i.test(normText(t));
         const lockSt = locks(proj).oppTargets.find((x) => x.z === 's');
-        const idx = lockSt ? opP.spells.findIndex((x) => x && x.code === lockSt.code) : opP.spells.findIndex((x) => x && !x.faceup);
+        const idx = lockSt ? opP.spells.findIndex((x) => x && x.code === lockSt.code) : opP.spells.findIndex((x) => x && (onlyFU ? x.faceup : !x.faceup));
         if (idx >= 0) opP.spells[idx] = null;
         continue;
       }

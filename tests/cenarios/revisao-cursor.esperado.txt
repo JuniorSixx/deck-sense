@@ -5,7 +5,7 @@
 info | Necro Gardna: ataque direto de 800. Pouco dano, guarde.
 
 ### texto antigo Select 1 + mao de 14
-ativar | Machina Fortress: entra sem gastar sua Normal Summon. Depois use o efeito: Devolve pra mão Brionac, Dragon of the Ice Barrier.
+ativar | Machina Fortress: entra sem gastar sua Normal Summon. Depois use o efeito: Destrói Brionac, Dragon of the Ice Barrier.
 invocar | Machina Gearframe (1800): sozinho não passa Brionac, Dragon of the Ice Barrier (2300), mas seu Machina Fortress (2500) já passa ele; este entra pra atacar também.
 depois | Depois vá pra Batalha:
 atacar | Machina Gearframe ataca direto (1800).

@@ -1,0 +1,23 @@
+
+### D.D. Crow na Main Phase (nao e remocao de campo)
+guardar | D.D. Crow: o efeito é usado da mão, guarde pra hora certa.
+
+### Black Rose Dragon efeito de ignicao (nao sugere destruir)
+depois | Depois vá pra Batalha:
+atacar | Black Rose Dragon (2400) ataca Stardust Dragon (DEF 2000).
+
+### Twister vs so baixada (guardar)
+baixar | Twister: deixe armada antes de passar.
+
+### Twister vs so virada pra cima (destruir)
+ativar | Twister: Destrua Black Whirlwind (virada pra cima dele).
+
+### Tragoedia rouba Stardust e projecao traz para o meu campo
+ativar | Tragoedia: Pegue Stardust Dragon (2500) pra atacar ou usar de tributo.
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 3100 e ele tem 3100 LP.
+atacar | Tragoedia ataca direto (600).
+atacar | Stardust Dragon ataca direto (2500).
+
+### Duas frases seguidas Target 1... Destroy it.
+ativar | Teste Duas Frases: Destrói Stardust Dragon.
