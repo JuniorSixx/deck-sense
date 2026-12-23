@@ -60,7 +60,7 @@ O assistente procura os módulos do site pelo nome (`runtime-*.js` e `main-*.js`
 
 ## Decks
 
-A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK, Blackwing, Quickdraw Dandywarrior, Chain Burn (Ricape, 9º no DDEV06) e Warrior Aggro (guerreiros com equipamento), mais uma variação dele com 3 Breaker pra tirar armadilha. No site, use **Import deck** e escolha o arquivo.
+A pasta `decks/` tem as listas em `.ydk`: Jinzo Top 8 (DuelingBook), Jinzo OTK, Blackwing, Quickdraw Dandywarrior, Chain Burn (Ricape, 9º no DDEV06) e Warrior Aggro (guerreiros com equipamento), mais uma variação dele com 3 Breaker pra tirar armadilha, e Flip Control (flip que destrói, travas de ataque e deck out). No site, use **Import deck** e escolha o arquivo.
 
 ## Testes
 
