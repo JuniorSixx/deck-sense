@@ -150,7 +150,7 @@
       S.duel = res;
       startRec();
       // "Jogar primeiro" = jogador 0 do motor; "Jogar em segundo" = jogador 1
-      if (!S.manualMe && orderHint != null) { S.me = orderHint; S.meGuessed = true; }
+      if (!S.manualMe && orderHint != null) S.me = orderHint;
       orderHint = null;
     });
     wrap('destroyDuel', () => { finishRec('interrompido'); S.duel = null; schedule(); });
@@ -228,7 +228,7 @@
     if (S.meConfirmed && want === S.me) return;
     if (S.meConfirmed && Math.abs(S.meZ) < 4) return; // pra trocar depois de confirmado precisa de muita prova
     if (S.meConfirmed) { if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; } S.oppSeen.clear(); S.oppMem.clear(); } // registros do lado errado vão fora
-    S.me = want; S.meConfirmed = true; S.meGuessed = false; S.meNote = null; S.meZ = want === 0 ? 2 : -2;
+    S.me = want; S.meConfirmed = true; S.meNote = null; S.meZ = want === 0 ? 2 : -2;
     S.lastAdviceFor = null; S.lastAdvice = null; S.lastAdviceState = null;
     S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null;
   }
@@ -242,8 +242,8 @@
   function resetDuel() {
     try { clearTimeout(timer); } catch {}
     S.lastAdvice = null; S.lastAdviceFor = null; S.lastAdviceState = null; locksMemo = null;
-    Object.assign(S, { me: S.manualMe ? S.me : null, meGuessed: false, meConfirmed: false, meNote: null, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null, lastAdviceFor: null,
-      turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), oppMem: new Map(), acts: [], synchro: null, equips: [], state: null, over: null });
+    Object.assign(S, { me: S.manualMe ? S.me : null, meConfirmed: false, meNote: null, meZ: 0, meStrong: [false, false], attackedSeqs: new Set(), attackCount: new Map(), equips: [], borrowed: new Set(), chainLen: 0, chainCodes: [], pending: null, prompt: null, lastEvent: null, turn: 0, attacker: null, myAct: null,
+      turnPlayer: null, phase: 0, log: [], oppSeen: new Map(), oppMem: new Map(), acts: [], synchro: null, state: null, over: null });
   }
 
   const opp = () => (S.me == null ? null : 1 - S.me);
@@ -4156,7 +4156,7 @@
           S.lastAdvice = S.lastAdviceFor = S.lastAdviceState = null;
           if (S.rec) { S.rec.decisoes = []; S.rec.meuDeck = null; S.rec.eventos = []; }
         }
-        S.me = nextMe; S.manualMe = true; S.meGuessed = false; S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null; schedule();
+        S.me = nextMe; S.manualMe = true; S.prompt = S.pending && S.pending.player === S.me ? S.pending.msg : null; schedule();
       }
       const ds = e.target.closest('[data-deck]');
       if (ds) { deckSel = Number(ds.dataset.deck); render(); }

@@ -1,0 +1,2 @@
+resetDuel_estado: {"me":null,"meConfirmed":false,"hasMeGuessed":false,"chainLen":0,"chainCodes":[],"borrowed":[],"equips":0,"attackCount":0,"attackedSeqs":0,"attacker":null,"myAct":null,"turn":0,"phase":0,"over":null,"trusted":false}
+so_dica_nao_confirma: false

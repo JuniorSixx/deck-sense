@@ -37,7 +37,7 @@ Pra ficar instalado de vez, o Firefox exige extensão assinada. Dá pra assinar 
 ## Como usar
 
 - O painel aparece no canto direito. Dá pra arrastar pelo título e minimizar no "–".
-- Quando você clica em "Jogar primeiro" ou "Jogar em segundo", ele já sabe qual lado é o seu. Se o oponente escolher a ordem, ele descobre na sua primeira jogada. Se errar, use os botões **Eu sou: Jogador 1 / Jogador 2**.
+- Ele confirma qual lado é o seu na sua primeira jogada (não antes, pra nunca mostrar a mão do oponente por engano). Se precisar escolher manualmente, use os botões **Eu sou: Jogador 1 / Jogador 2**.
 - As sugestões são regras simples de jogo (comparação de ATK/DEF, contagem de cartas baixadas, texto das cartas). São um guia, não uma IA perfeita: confira sempre o texto das cartas.
 
 ## Registros (pra melhorar o assistente)
