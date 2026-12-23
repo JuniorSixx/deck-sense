@@ -754,10 +754,10 @@
   // monstro que tira o alvo no começo da Etapa de Dano, sem olhar ATK (Catastor, Grand Mole)
   const autoKill = (code, t) => {
     const m = (card(code).textEn || '').match(/at the start of the damage step, if this card battles (?:a|an) (face-up )?(?:non-(\w+) )?(?:opponent's )?monster:? (?:you can )?(destroy that monster|return both)/i);
-    if (!m || !t) return false;
-    if (m[1] && !t.faceup) return false;
-    if (m[2] && attrName(t.code) === m[2].toUpperCase()) return false;
-    return true;
+    if (!m || !t) return null;
+    if (m[1] && !t.faceup) return null;
+    if (m[2] && attrName(t.code) === m[2].toUpperCase()) return null;
+    return /return both/i.test(m[3]) ? 'bounce' : 'destroy';
   };
   // ---------- ataques múltiplos e equipamentos (qualquer deck, pelo texto da carta) ----------
   const _multi = new Map();
@@ -1024,35 +1024,44 @@
     let killed = 0;
     let soft = 0; // dano que entra se o monstro virado sair
     const sink = sinkOf(targets);
-    if (sink && !atk.some((a) => a.atk > sink.atk)) out.push(step('aviso', sink.code, `<b>Não ataque ${esc(card(sink.code).name)}</b>: não é destruído em batalha e nenhum monstro seu passa o ATK dele (${sink.atk}).`, { noAtk: sink.seq }));
+    let sinkKilled = false;
+    const bouncedSeqs = new Set();
+    if (sink && !atk.some((a) => a.atk > sink.atk || autoKill(a.code, sink))) out.push(step('aviso', sink.code, `<b>Não ataque ${esc(card(sink.code).name)}</b>: não é destruído em batalha e nenhum monstro seu passa o ATK dele (${sink.atk}).`, { noAtk: sink.seq }));
     const known = targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def));
     const boosts = (st.players[S.me].hand || []).map((h) => card(h.code)).filter((c) => /damage step/i.test(c.textEn) && /gains? (\d+) ATK/i.test(c.textEn) && handEffect(c))
       .map((c) => ({ code: c.code, plus: +c.textEn.match(/gains? (\d+) ATK/i)[1], arche: (c.textEn.match(/your "([^"]+)" monster/i) || [])[1] }));
     for (const t of known) {
       const tn = esc(card(t.code).name);
       const th = threatInfo(t.code);
-      if (t === sink) { cleared = false; continue; } // fica por último: recebe os ataques que sobrarem
-      if (th.reflect || th.noBattle) {
+      let akIdx = -1;
+      pool.forEach((a, j) => { if (autoKill(a.code, t) && (akIdx < 0 || a.atk < pool[akIdx].atk)) akIdx = j; });
+      if (akIdx < 0 && t === sink) { cleared = false; continue; } // fica por último: recebe os ataques que sobrarem
+      if (akIdx < 0 && (th.reflect || th.noBattle)) {
         cleared = false;
         if (!th.reflect && !th.noDmg && t.atkPos) continue; // o dano vai no outro
         out.push(step('aviso', t.code, `<b>Não ataque ${tn}</b>: ${th.reflect ? 'quando é atacado, você toma dano igual ao ATK do seu atacante' : th.noDmg ? 'não é destruído em batalha e o dono não toma dano de batalha' : 'não é destruído em batalha'}${th.reflect && th.noBattle ? ' e ele não morre' : ''}. Tire ele com efeito (devolver pra mão, banir).`, { noAtk: t.seq }));
         continue;
       }
       const need = t.atkPos ? t.atk : t.def;
-      // o atacante mais fraco que passa: os fortes sobram pro ataque direto (mais dano no total)
-      let i = -1;
-      // quem tira sem batalhar (Catastor) tem preferência; depois, o mais fraco que passa
-      pool.forEach((a, j) => { if (autoKill(a.code, t) && (i < 0 || !autoKill(pool[i].code, t) || a.atk < pool[i].atk)) i = j; });
+      // quem tira sem batalhar (Catastor/Grand Mole) tem preferência; depois, o mais fraco que passa
+      let i = akIdx;
       if (i < 0) i = pickAttacker(pool, t, need);
       if (i >= 0) {
         const a = pool.splice(i, 1)[0];
-        const ak = autoKill(a.code, t) && !(a.atk > need);
+        const akType = autoKill(a.code, t);
+        const ak = !!akType && (th.reflect || th.noBattle || !(a.atk > need));
+        const bouncesSelf = ak && akType === 'bounce';
+        if (bouncesSelf) {
+          for (let k = pool.length - 1; k >= 0; k--) if (a.seq != null && pool[k].seq === a.seq) pool.splice(k, 1);
+          if (a.seq != null) bouncedSeqs.add(a.seq);
+        }
+        if (t === sink) sinkKilled = true;
         const dmg = (ak || th.noDmg) ? 0 : t.atkPos ? a.atk - t.atk : a.pierce ? a.atk - t.def : 0;
-        const again = !t.atkPos && a.again.left > 0;
+        const again = !bouncesSelf && !t.atkPos && a.again.left > 0;
         if (again) { a.again.left = 0; pool.push({ ...a }); }
         dealt += dmg;
         killed++;
-        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}${t.faceup ? '' : ', virado, mas você já viu'})${ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}${again ? ' e ataca de novo em seguida' : ''}.${th.burnBack ? ` Quando ele morre, você toma ${a.atk} de dano, o ATK de quem atacou.` : ''}`, { alvo: t.seq, seq: a.seq }));
+        out.push(step('atacar', a.code, `<b>${esc(a.name)}</b> (${a.atk}) ataca <b>${tn}</b> (${t.atkPos ? 'ATK ' + t.atk : 'DEF ' + t.def}${t.faceup ? '' : ', virado, mas você já viu'})${bouncesSelf ? ': os dois voltam pra mão antes do cálculo de dano' : ak ? ': o efeito dele tira o alvo antes do cálculo de dano' : dmg ? ` · ${dmg} de dano` : ''}${again ? ' e ataca de novo em seguida' : ''}.${!ak && th.burnBack ? ` Quando ele morre, você toma ${a.atk} de dano, o ATK de quem atacou.` : ''}`, { alvo: t.seq, seq: a.seq }));
       } else {
         // bônus da mão na Etapa de Dano (Kalut): vira a batalha?
         const boost = boosts.find((b) => pool.some((a) => (!b.arche || inArche(a.code, b.arche)) && a.atk + b.plus > need));
@@ -1102,7 +1111,7 @@
         }
       }
     }
-    if (sink) {
+    if (sink && !sinkKilled) {
       const g = new Map();
       for (const a of pool) if (a.atk > sink.atk) { const k = a.seq ?? a.name; if (!g.has(k)) g.set(k, { a, n: 0 }); g.get(k).n++; }
       for (const { a, n } of g.values()) {
@@ -1121,7 +1130,7 @@
       out.unshift(step('letal', 0, `As batalhas somam <b>${dealt}</b> de dano e ele tem ${op.lp} LP${setST ? ', se as cartas baixadas dele não pararem' : ''}.`));
     }
     if (setST) out.push(step('aviso', 0, `${setST} carta(s) baixada(s) dele: ataque do menos valioso pro mais valioso.`));
-    out.stats = { lethal: totalDmg >= op.lp ? 1 : 0, dmg: totalDmg, killed, soft };
+    out.stats = { lethal: totalDmg >= op.lp ? 1 : 0, dmg: totalDmg, killed, soft, bounced: bouncedSeqs };
     return out;
   }
 
@@ -2146,18 +2155,27 @@
   function simSlots(slots, op, est) {
     const pool = slots.map((a) => ({ ...a, again: { ...a.again } })).sort((a, b) => a.atk - b.atk);
     const targets = op.monsters.filter(Boolean);
-    let dmg = 0, kills = 0, cleared = true;
+    let dmg = 0, kills = 0, cleared = true, sinkKilled = false;
     const sink = sinkOf(targets);
     for (const t of targets.filter((t) => t.known).sort((a, b) => (b.atkPos ? b.atk : b.def) - (a.atkPos ? a.atk : a.def))) {
       const th = threatInfo(t.code);
-      if (th.reflect || th.noBattle) { cleared = false; continue; }
+      let akIdx = -1;
+      pool.forEach((a, j) => { if (autoKill(a.code, t) && (akIdx < 0 || a.atk < pool[akIdx].atk)) akIdx = j; });
+      if (akIdx < 0 && (th.reflect || th.noBattle)) { cleared = false; continue; }
       const need = t.atkPos ? t.atk : t.def;
-      const i = pickAttacker(pool, t, need);
+      const i = akIdx >= 0 ? akIdx : pickAttacker(pool, t, need);
       if (i < 0) { cleared = false; continue; }
       const a = pool.splice(i, 1)[0];
+      const akType = autoKill(a.code, t);
+      const ak = !!akType && (th.reflect || th.noBattle || !(a.atk > need));
+      const bouncesSelf = ak && akType === 'bounce';
+      if (bouncesSelf) {
+        for (let k = pool.length - 1; k >= 0; k--) if (a.seq != null && pool[k].seq === a.seq) pool.splice(k, 1);
+      }
+      if (t === sink) sinkKilled = true;
       kills++;
-      if (!t.atkPos && a.again.left) { a.again.left = 0; pool.push({ ...a }); }
-      if (!th.noDmg) { if (t.atkPos) dmg += a.atk - t.atk; else if (a.pierce) dmg += a.atk - t.def; }
+      if (!bouncesSelf && !t.atkPos && a.again.left) { a.again.left = 0; pool.push({ ...a }); }
+      if (!ak && !th.noDmg) { if (t.atkPos) dmg += a.atk - t.atk; else if (a.pierce) dmg += a.atk - t.def; }
     }
     const hidden = targets.filter((t) => !t.known).length;
     for (let h = 0; h < hidden; h++) {
@@ -2166,7 +2184,7 @@
       cleared = false; if (pool.length) pool.shift();
     }
     if (cleared) dmg += pool.reduce((s, a) => s + a.atk, 0);
-    else if (sink) dmg += pool.reduce((s, a) => s + Math.max(0, a.atk - sink.atk), 0);
+    else if (sink && !sinkKilled) dmg += pool.reduce((s, a) => s + Math.max(0, a.atk - sink.atk), 0);
     return { dmg, kills };
   }
 
@@ -2569,8 +2587,10 @@
       // Normal Summon alternativa só entra se render algo na batalha; senão é melhor baixar
       if (!stStats.dmg && !stStats.killed && !stStats.soft && comboSteps.some((s) => s.silent && (s.kind === 'invocar' || (s.proj && s.proj.toAtk != null)))) continue;
       const spent = comboSteps.reduce((sum, s) => sum + stepCost(s), 0) + (eqp ? eqp.list.length : 0);
-      const myMons = projMons.filter((m) => !(card(m.code).type & TYPE.TOKEN)).length; // ficha não conta como monstro de verdade
-      const myAtk = projMons.reduce((sum, m) => sum + (m.atk || 0), 0);
+      const bounced = stStats.bounced || new Set();
+      const keptMons = projMons.filter((m) => !bounced.has(m.seq));
+      const myMons = keptMons.filter((m) => !(card(m.code).type & TYPE.TOKEN)).length; // ficha e monstro que voltou pra mão não contam em campo
+      const myAtk = keptMons.reduce((sum, m) => sum + (m.atk || 0), 0);
       const ev = { idxs, set: new Set(idxs), lethal: stStats.lethal, dmg: stStats.dmg, soft: stStats.soft || 0, oppLeft, spent, myMons, myAtk, plan, proj, hasNS, oppSet, eqp, avail, quietNS };
       if (better(ev, best)) best = ev;
       for (const i of idxs) if (better(ev, bestWith.get(i))) bestWith.set(i, ev);

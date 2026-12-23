@@ -1,0 +1,27 @@
+
+### Catastor tira Marshmallon (noBattle) e Cyber fecha letal
+depois | Depois vá pra Batalha:
+atacar | Ally of Justice Catastor (2200) ataca Marshmallon (DEF 500): o efeito dele tira o alvo antes do cálculo de dano.
+letal | Com o campo dele limpo, Cyber Dragon ataca direto: 2100 de dano, ele tem 2100 LP.
+
+### 2x Catastor + Scrap-Iron conhecida vs Stardust (simSlots conta autoKill)
+depois | Depois vá pra Batalha:
+aviso | A baixada dele é Scrap-Iron Scarecrow, que você já viu: conte com 1 ataque parado. Comece pelo ataque mais fraco.
+atacar | Ally of Justice Catastor (2200) ataca Stardust Dragon (ATK 2500): o efeito dele tira o alvo antes do cálculo de dano.
+depois | Com o campo dele limpo, Ally of Justice Catastor ataca direto: 2200 de dano.
+
+### Grand Mole vs Yubel (reflect + noBattle): devolve os dois e Cyber bate direto
+depois | Depois vá pra Batalha:
+atacar | Neo-Spacian Grand Mole (900) ataca Yubel (ATK 0): os dois voltam pra mão antes do cálculo de dano.
+letal | Com o campo dele limpo, Cyber Dragon ataca direto: 2100 de dano, ele tem 2100 LP.
+
+### Mole com 2 ataques volta pra mao e nao pode atacar de novo (sem direto nem letal)
+depois | Depois vá pra Batalha:
+atacar | Teste Mole Duplo (900) ataca Yubel (ATK 0): os dois voltam pra mão antes do cálculo de dano.
+
+### Desempate myMons: Catastor fica em campo (myMons=1) vs Grand Mole volta pra mao (myMons=0)
+invocar | Neo-Spacian Grand Mole (900).
+especial | Sincro: Ally of Justice Catastor (2200). Escolha os materiais mais fracos.
+depois | Depois vá pra Batalha:
+atacar | Neo-Spacian Grand Mole (900) ataca Marshmallon (DEF 500): os dois voltam pra mão antes do cálculo de dano.
+depois | Com o campo dele limpo, Ally of Justice Catastor ataca direto: 2200 de dano.
