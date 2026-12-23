@@ -1,0 +1,12 @@
+
+### 2x Cyber Dragon + Limiter Removal vs 1 virado desconhecido (4000 LP): nao e letal
+baixar | Limiter Removal: deixe armada antes de passar.
+depois | Depois vá pra Batalha:
+atacar | Cyber Dragon (2100) ataca primeiro o monstro virado dele, é o mais forte e passa a maioria das defesas.
+depois | Se o virado sair, Cyber Dragon ataca direto: 2100 de dano.
+
+### 2x Cyber Dragon + Limiter Removal vs campo aberto (8000 LP): letal garantido
+ativar | Limiter Removal: É letal: dobra Cyber Dragon (4200), Cyber Dragon (4200). Ative na Main 1 e ataque com tudo. Eles são destruídos no fim do turno.
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 8400 e ele tem 8000 LP.
+atacar | Cyber Dragon ataca direto (4200).

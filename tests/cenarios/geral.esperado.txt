@@ -55,7 +55,7 @@ info | Não tribute Blackwing - Shura the Blue Flame, é o mais valioso.
 
 ### turno 9: batalha contra 1 virado, 500 LP
 atacar | Thought Ruler Archfiend (2700) ataca primeiro o monstro virado dele, é o mais forte e passa a maioria das defesas.
-letal | Se o virado sair, Blackwing - Kalut the Moon Shadow, Blackwing - Bora the Spear, Blackwing - Shura the Blue Flame atacam direto: 4900 de dano, ele tem 500 LP.
+depois | Se o virado sair, Blackwing - Kalut the Moon Shadow, Blackwing - Bora the Spear, Blackwing - Shura the Blue Flame atacam direto: 4900 de dano, ele tem 500 LP.
 
 ### alvo do Tufão
 material | Escolha a carta dele com Mystical Space Typhoon, não a sua.

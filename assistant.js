@@ -1050,7 +1050,7 @@
         const rest = pool.reduce((s2, x) => s2 + x.atk, 0);
         if (hidden === 1 && knownCleared && pool.length) {
           if (a.atk >= 1400) soft = rest;
-          out.push(step(rest >= op.lp ? 'letal' : 'depois', 0, `Se o virado sair, ${slotNames(pool).join(', ')} ${slotNames(pool).length > 1 ? 'atacam' : 'ataca'} direto: ${rest} de dano${rest >= op.lp ? `, ele tem ${op.lp} LP` : ''}.`, { who: pool.map((x) => x.code) }));
+          out.push(step('depois', 0, `Se o virado sair, ${slotNames(pool).join(', ')} ${slotNames(pool).length > 1 ? 'atacam' : 'ataca'} direto: ${rest} de dano${rest >= op.lp ? `, ele tem ${op.lp} LP` : ''}.`, { who: pool.map((x) => x.code) }));
         }
         }
       }
@@ -1258,7 +1258,7 @@
         const hit = me.monsters.filter((m) => m && m.faceup && raceName(m.code).toLowerCase() === race);
         if (!hit.length || !attackers.length) return [`Você não tem monstro ${esc(dbl[1])} pra dobrar. Guarde.`, -1];
         const plan = planBattle(boosted, attackers);
-        const letal = plan.some((x) => x.kind === 'letal');
+        const letal = !!(plan.stats && plan.stats.lethal);
         return letal ? [`<b>É letal</b>: dobra ${hit.map((m) => `${esc(card(m.code).name)} (${(m.atk || 0) * 2})`).join(', ')}. Ative na Main 1 e ataque com tudo. Eles são destruídos no fim do turno.`, 3.5]
           : ['Dobra o ATK, mas não fecha o jogo e seus monstros morrem no fim do turno. Guarde pro turno do letal.', -1];
       }
