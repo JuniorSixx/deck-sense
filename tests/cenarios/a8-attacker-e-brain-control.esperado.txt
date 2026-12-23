@@ -1,0 +1,9 @@
+apos_NEW_PHASE_M2: null
+apos_NEW_TURN: null
+apos_SEL_IDLE: null
+
+### Brain Control em SEL_CARD: escolhe Stardust, nao sequestrado por S.attacker
+material | Escolha Stardust Dragon com Brain Control: é a carta mais forte dele em campo.
+
+### Ataque real na Battle Phase sem S.myAct
+atacar | Ataque Cyber Dragon: seu Stardust Dragon (2500) passa.

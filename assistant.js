@@ -473,14 +473,15 @@
     try { remember(m); } catch (e) { console.warn('[assistente]', e); }
     const t = m.type;
     if (SELECTS.has(t)) {
+      if (t === MSG.SEL_IDLE) S.attacker = null;
       S.pending = { type: t, player: m.player, t: performance.now(), msg: m };
       const emptyChain = t === MSG.SEL_CHAIN && !(m.selects || m.chains || []).length;
       if (trusted() && m.player === S.me && !emptyChain) S.prompt = m;
       return;
     }
     switch (t) {
-      case MSG.NEW_TURN: S.borrowed = new Set(); S.chainLen = 0; S.chainCodes = []; S.attackedSeqs.clear(); S.attackCount.clear(); S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
-      case MSG.NEW_PHASE: S.chainLen = 0; S.chainCodes = []; S.phase = m.phase; if (!inBattle(m.phase)) S.lastEvent = null; break;
+      case MSG.NEW_TURN: S.borrowed = new Set(); S.chainLen = 0; S.chainCodes = []; S.attackedSeqs.clear(); S.attackCount.clear(); S.attacker = null; S.turn++; S.turnPlayer = m.player; S.acts = []; S.synchro = null; S.lastEvent = null; pushLog(`turno de ${who(m.player)}`); break;
+      case MSG.NEW_PHASE: S.chainLen = 0; S.chainCodes = []; S.phase = m.phase; if (!inBattle(m.phase)) { S.lastEvent = null; S.attacker = null; } break;
       case MSG.WIN:
         S.over = m.player;
         pushLog(`fim de jogo — venceu ${who(m.player)}`);
@@ -3781,7 +3782,7 @@
     // 2) alvo de efeito meu que destrói/devolve/bane: escolhe a melhor carta dele (nunca minha)
     const theirs = cand.filter((x) => x.controller !== S.me);
     const mine = cand.filter((x) => x.controller === S.me);
-    if (act && theirs.length && /destroy|banish|return .* to the hand|negate/i.test(act.textEn)) {
+    if (act && theirs.length && /destroy|banish|return .* to the hand|negate|take control/i.test(act.textEn)) {
       const darkBurn = +(((normText(act.textEn || '').match(/inflict (\d+) damage to your opponent if it is a dark monster/i)) || [])[1] || 0);
       const pubTheirs = theirs.map((x) => {
         const z = x.location === LOC.MZONE ? op.monsters[x.sequence] : x.location === LOC.SZONE ? op.spells[x.sequence] : null;
@@ -3808,7 +3809,7 @@
       if (mine.length) return [step('material', 0, `Escolha a carta <b>dele</b> com <b>${esc(act.name)}</b>, não a sua.${theirs.length > 1 ? ' Prefira a baixada há mais tempo (armadilha pronta).' : ''}`)];
     }
     // 3) alvo do meu ataque
-    if (S.attacker && cand.every((x) => x.controller !== S.me && x.location === LOC.MZONE)) {
+    if (S.attacker && inBattle(S.phase) && !S.myAct && cand.every((x) => x.controller !== S.me && x.location === LOC.MZONE)) {
       const a = fieldMon(st, S.attacker);
       const opts = cand.map((x) => ({ x, m: fieldMon(st, x) })).filter((o) => o.m && o.m.known);
       if (a && opts.length) {
