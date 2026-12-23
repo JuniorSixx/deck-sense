@@ -1,0 +1,20 @@
+
+### Sem Maquina extra na mao (2x Armageddon Knight): nao sugere combo ilegal
+especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descarte Armageddon Knight + Armageddon Knight (somam nível 8).
+depois | Depois vá pra Batalha:
+atacar | Machina Fortress ataca direto (2500).
+
+### Sem Maquina extra na mao (so Armageddon e DAD): nao sugere combo ilegal
+especial | Machina Fortress: entra sem gastar sua Normal Summon. Custo: descarte Jinzo + Dark Armed Dragon (somam nível 13).
+invocar | Armageddon Knight (1400).
+depois | Depois vá pra Batalha:
+atacar | Armageddon Knight ataca direto (1400).
+atacar | Machina Fortress ataca direto (2500).
+
+### Com Maquina extra na mao (Gearframe): descarta Jinzo + Gearframe
+letal | Combo: Machina Fortress descartando Jinzo + Machina Gearframe, depois Normal Summon de Armageddon Knight mandando Jinzo - Returner pro cemitério: ele traz o Jinzo de volta. Campo: 2500 + 2400 + 1400 = 6300, é letal (6000 LP).
+depois | Depois vá pra Batalha:
+letal | Ataque direto soma 6300 e ele tem 6000 LP.
+atacar | Armageddon Knight ataca direto (1400).
+atacar | Jinzo ataca direto (2400).
+atacar | Machina Fortress ataca direto (2500).

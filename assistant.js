@@ -1995,8 +1995,8 @@
     return 1500;
   }
   // monta o descarte mais barato da mão que soma pelo menos `need` de nível (ou só `count` cartas)
-  function cheapDiscard(st, need, count, exclude, allowSeq) {
-    const hand = (st.players[S.me].hand || []).map((h, i) => ({ i, c: card(h.code), lv: h.level || card(h.code).level || 0 })).filter((x) => !(Array.isArray(exclude) ? exclude.includes(x.c.code) : x.c.code === exclude) && (!allowSeq || allowSeq.includes(x.i)));
+  function cheapDiscard(st, need, count, exclude, allowSeq, filter) {
+    const hand = (st.players[S.me].hand || []).map((h, i) => ({ i, c: card(h.code), lv: h.level || card(h.code).level || 0 })).filter((x) => !(Array.isArray(exclude) ? exclude.includes(x.c.code) : x.c.code === exclude) && (!allowSeq || allowSeq.includes(x.i)) && (!filter || filter(x)));
     const me0 = st.players[S.me];
     const reviveNames = new Set([...(me0.deck || []), ...(me0.hand || []).map((h) => h.code), ...me0.grave].map((c) => reviveTarget(card(c))).filter(Boolean));
     const keep = (x) => cardPower(x.c, st) - (graveEffect(x.c) && !missesAsCost(x.c) ? 1200 : 0) + (missesAsCost(x.c) ? 900 : 0)
@@ -3105,15 +3105,20 @@
       const deckC = (me.deck || []).map(card);
       for (const sp of (p.special_summons || []).filter((x) => x.location === LOC.HAND)) {
         const F = card(sp.code);
-        const need = +(((F.textEn || '').match(/total level of (\d+) or more/i) || [])[1] || 0);
+        const needM = (F.textEn || '').match(/discard(?:ing)? (?:([\w-]+?)(?:-type)? )?monster(?:\(s\)|s)? (?:with a |whose )?total levels? (?:of |equal )?(\d+) or more/i);
+        const need = +(needM && needM[2] || 0);
         if (!need) continue;
+        const textRace = needM && needM[1] ? needM[1].toLowerCase() : '';
         for (const a of sums.filter((x) => !x.trib.length && dumpAttr(x.c))) {
           const R = deckC.find((r) => reviveTarget(r) && attrName(r.code) === dumpAttr(a.c).toUpperCase());
           if (!R) continue;
           const J = hand.find((h) => h.c.nameEn === reviveTarget(R) && h.code !== F.code && h.code !== a.c.code);
           if (!J) continue;
+          const needRace = textRace || (raceName(F.code) && raceName(F.code) === raceName(J.code) ? raceName(F.code).toLowerCase() : '');
+          if (needRace && raceName(J.code).toLowerCase() !== needRace) continue;
           const lv = J.level || J.c.level;
-          const extraD = lv >= need ? null : cheapDiscard(st, need - lv, 0, [F.code, a.c.code, J.code]);
+          const extraD = lv >= need ? null : cheapDiscard(st, need - lv, 0, [F.code, a.c.code, J.code], null, needRace ? (x) => raceName(x.c.code).toLowerCase() === needRace : null);
+          if (lv < need && !extraD) continue;
           const dmg = (F.atk || 0) + (J.atk ?? J.c.atk) + a.atk;
           const lethal = !oppAny && dmg >= op.lp;
           out.push(step(lethal ? 'letal' : 'especial', F.code, `Combo: <b>${esc(F.name)}</b> descartando <b>${esc(J.c.name)}</b>${extraD ? ' + ' + extraD.set.map((x) => esc(x.c.name)).join(' + ') : ''}, depois Normal Summon de <b>${esc(a.c.name)}</b> mandando <b>${esc(R.name)}</b> pro cemitério: ele traz o ${esc(J.c.name)} de volta. Campo: ${F.atk} + ${J.atk ?? J.c.atk} + ${a.atk} = <b>${dmg}</b>${lethal ? `, é letal (${op.lp} LP)` : oppAny ? ' (tire os monstros dele antes pra virar dano)' : ''}.`, { use: [use(F.code, 'especial', 'hand'), use(J.code, 'descarte', 'hand'), ...(extraD ? extraD.set.map((x) => use(x.c.code, 'descarte', 'hand')) : []), use(a.c.code, 'invocar', 'hand')], isNS: true, combo3b: true, proj: { summons: [{ code: F.code, atk: F.atk || 0 }, { code: J.code, atk: J.atk ?? J.c.atk }, { code: a.c.code, atk: a.atk }] } }));
